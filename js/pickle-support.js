@@ -111,10 +111,10 @@
     var st = document.createElement('style');
     st.id = 'pickle-faq-style';
     st.textContent =
-      '.pickle-faq-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 14px;-webkit-overflow-scrolling:touch;scrollbar-width:none;}' +
-      '.pickle-faq-chips::-webkit-scrollbar{display:none;}' +
+      '.pickle-faq-chips{display:flex;flex-wrap:wrap;gap:8px;padding:2px 0 14px;}' +
       '.pickle-faq-chip{flex:none;border:1px solid #3a3a42;background:#1c1c1e;color:#c4c4cc;border-radius:999px;padding:8px 14px;font-size:.85rem;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;}' +
-      '.pickle-faq-chip.is-on{background:#4ADE80;border-color:#4ADE80;color:#000;}';
+      '.pickle-faq-chip.is-on{background:#4ADE80;border-color:#4ADE80;color:#000;}' +
+      '.pickle-faq-empty{padding:44px 16px;text-align:center;color:#71717a;font-size:.9rem;}';
     document.head.appendChild(st);
   }
 
@@ -124,6 +124,7 @@
     if (!area) return;
     try {
       var sb = getClient();
+      var hasCategoryColumn = true;
       var res = await sb
         .from('faqs')
         .select('id, question, answer, category, display_order')
@@ -132,6 +133,7 @@
         .order('created_at', { ascending: true });
       if (res.error) {
         // 카테고리 열이 아직 없는 환경(167번 SQL 적용 전)에서도 FAQ 는 계속 보이게 함
+        hasCategoryColumn = false;
         res = await sb
           .from('faqs')
           .select('id, question, answer, display_order')
@@ -142,55 +144,77 @@
       if (res.error || !res.data || !res.data.length) return;
 
       var rows = res.data;
-      var present = FAQ_CATEGORIES.filter(function (c) {
-        return rows.some(function (r) {
-          return (r.category || 'etc') === c[0];
-        });
-      });
+      var itemsHtml = rows
+        .map(function (f) {
+          return (
+            '<div class="notice-item" data-faq-cat="' + escapeHtml(f.category || 'etc') + '" onclick="toggleNotice(this)">' +
+            '<div class="notice-header-bar">' +
+            '<div class="notice-item-title">' + escapeHtml(f.question) + '</div>' +
+            '<span class="chevron-icon">▼</span>' +
+            '</div>' +
+            '<div class="notice-body"><div class="notice-body-inner" style="white-space:pre-wrap;">' +
+            escapeHtml(f.answer) +
+            '</div></div></div>'
+          );
+        })
+        .join('');
 
-      var chipsHtml = '';
-      if (present.length > 1) {
-        injectFaqStyle();
-        chipsHtml =
-          '<div class="pickle-faq-chips" role="tablist">' +
-          '<button type="button" class="pickle-faq-chip is-on" data-faq-cat="all">전체</button>' +
-          present
-            .map(function (c) {
-              return '<button type="button" class="pickle-faq-chip" data-faq-cat="' + c[0] + '">' + c[1] + '</button>';
-            })
-            .join('') +
-          '</div>';
+      // 카테고리 열이 없으면 탭 없이 목록만 표시
+      if (!hasCategoryColumn) {
+        area.innerHTML = itemsHtml;
+        return;
       }
 
+      injectFaqStyle();
+      var count = {};
+      rows.forEach(function (r) {
+        var k = r.category || 'etc';
+        count[k] = (count[k] || 0) + 1;
+      });
+      // 6개 탭을 항상 모두 보여주고, 처음에는 질문이 있는 첫 탭을 선택
+      var first = FAQ_CATEGORIES.filter(function (c) { return count[c[0]]; })[0];
+      var startCat = first ? first[0] : FAQ_CATEGORIES[0][0];
+
       area.innerHTML =
-        chipsHtml +
-        rows
-          .map(function (f) {
-            return (
-              '<div class="notice-item" data-faq-cat="' + escapeHtml(f.category || 'etc') + '" onclick="toggleNotice(this)">' +
-              '<div class="notice-header-bar">' +
-              '<div class="notice-item-title">' + escapeHtml(f.question) + '</div>' +
-              '<span class="chevron-icon">▼</span>' +
-              '</div>' +
-              '<div class="notice-body"><div class="notice-body-inner" style="white-space:pre-wrap;">' +
-              escapeHtml(f.answer) +
-              '</div></div></div>'
-            );
-          })
-          .join('');
+        '<div class="pickle-faq-chips" role="tablist">' +
+        FAQ_CATEGORIES.map(function (c) {
+          return (
+            '<button type="button" role="tab" class="pickle-faq-chip' + (c[0] === startCat ? ' is-on' : '') +
+            '" data-faq-cat="' + c[0] + '">' + c[1] + '</button>'
+          );
+        }).join('') +
+        '</div>' +
+        '<div class="pickle-faq-list">' + itemsHtml + '</div>' +
+        '<div class="pickle-faq-empty" style="display:none;">이 분류에는 아직 등록된 질문이 없어요.</div>';
 
       var chips = area.querySelectorAll('.pickle-faq-chip');
+      var emptyEl = area.querySelector('.pickle-faq-empty');
+      function showCategory(cat) {
+        Array.prototype.forEach.call(chips, function (c) {
+          var on = c.getAttribute('data-faq-cat') === cat;
+          c.classList.toggle('is-on', on);
+          c.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        var shown = 0;
+        Array.prototype.forEach.call(area.querySelectorAll('.notice-item'), function (item) {
+          var match = item.getAttribute('data-faq-cat') === cat;
+          item.style.display = match ? '' : 'none';
+          if (!match) {
+            item.classList.remove('open');
+            var body = item.querySelector('.notice-body');
+            if (body) body.style.maxHeight = null;
+          } else {
+            shown += 1;
+          }
+        });
+        if (emptyEl) emptyEl.style.display = shown ? 'none' : '';
+      }
       Array.prototype.forEach.call(chips, function (chip) {
         chip.addEventListener('click', function () {
-          var cat = chip.getAttribute('data-faq-cat');
-          Array.prototype.forEach.call(chips, function (c) {
-            c.classList.toggle('is-on', c === chip);
-          });
-          Array.prototype.forEach.call(area.querySelectorAll('.notice-item'), function (item) {
-            item.style.display = cat === 'all' || item.getAttribute('data-faq-cat') === cat ? '' : 'none';
-          });
+          showCategory(chip.getAttribute('data-faq-cat'));
         });
       });
+      showCategory(startCat);
     } catch (err) {
       console.warn('[PickleSupport] FAQ 로드 실패(기본 문구 유지)', err);
     }
