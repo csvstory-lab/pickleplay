@@ -74,7 +74,7 @@
     li.className = 'nav-sub-item';
     li.setAttribute('data-admin-menu', 'topics');
     li.setAttribute('onclick', "location.href='admin_topics.html'");
-    li.textContent = '· 주제 분류 (데이터)';
+    li.textContent = '· 주제 분류';
     anchor.insertAdjacentElement('afterend', li);
   }
 
@@ -96,7 +96,7 @@
     li.className = 'nav-sub-item';
     li.setAttribute('data-admin-menu', 'data_report');
     li.setAttribute('onclick', "location.href='admin_weekly_report.html'");
-    li.textContent = '· 데이터 보고서';
+    li.textContent = '· 주간 보고서';
     anchor.insertAdjacentElement('afterend', li);
   }
 

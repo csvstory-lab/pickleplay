@@ -32,6 +32,8 @@
     'admin_hall.html': 'hall',
     'admin_topics.html': 'topics',
     'admin_weekly_report.html': 'data_report',
+    'admin_custom_report.html': 'custom_report',
+    'admin_traffic.html': 'traffic',
     'admin_events.html': 'events',
     'admin_reports.html': 'reports',
     'admin_ai_filter.html': 'ai_filter',
@@ -53,6 +55,8 @@
     'admin_hall.html': 'hall',
     'admin_topics.html': 'topics',
     'admin_weekly_report.html': 'data_report',
+    'admin_custom_report.html': 'custom_report',
+    'admin_traffic.html': 'traffic',
     'admin_events.html': 'events',
     'admin_reports.html': 'reports',
     'admin_ai_filter.html': 'ai_filter',
@@ -79,12 +83,14 @@
     'admin_hall.html',
     'admin_topics.html',
     'admin_weekly_report.html',
+    'admin_custom_report.html',
+    'admin_traffic.html',
   ];
 
   /** 역할별 접근 가능 메뉴 */
   var MENU_ACCESS = {
-    super: ['dashboard', 'users', 'categories', 'posts', 'hall', 'topics', 'data_report', 'ads', 'events', 'reports', 'ai_filter', 'statistics', 'cs', 'settings', 'sponsor'],
-    marketer: ['dashboard', 'categories', 'posts', 'topics', 'data_report', 'events', 'statistics', 'sponsor'],
+    super: ['dashboard', 'users', 'categories', 'posts', 'hall', 'topics', 'data_report', 'custom_report', 'ads', 'events', 'reports', 'ai_filter', 'statistics', 'traffic', 'cs', 'settings', 'sponsor'],
+    marketer: ['dashboard', 'categories', 'posts', 'topics', 'data_report', 'custom_report', 'events', 'statistics', 'traffic', 'sponsor'],
     cs: ['dashboard', 'users', 'categories', 'posts', 'hall', 'topics', 'reports', 'ai_filter', 'cs'],
     account: ['dashboard', 'ads', 'statistics'],
     sponsor: ['sponsor'],
@@ -290,39 +296,137 @@
     menu.insertBefore(li, menu.firstChild);
   }
 
-  /** 모든 관리자 화면에 "명예의 전당 관리", "주제 분류" 소메뉴를 보장 (화면마다 고치지 않아도 됨) */
-  function ensureDataSubMenus(sidebar) {
-    var subs = Array.prototype.slice.call(sidebar.querySelectorAll('.nav-sub-item'));
-    function has(href) {
-      return subs.some(function (el) {
-        return extractHrefFromOnclick(el) === href;
-      });
+  /**
+   * 관리자 사이드바 정식 구성.
+   * 화면마다 사이드바 HTML이 조금씩 달라도, 로그인 직후 이 구성으로 통일합니다.
+   * [종류, 이동할 화면, 아이콘, 이름]  — 종류: item(큰 메뉴) / sub(작은 메뉴)
+   */
+  var SIDEBAR_LAYOUT = [
+    ['item', 'admin_dashboard.html', '📊', '대시보드'],
+    ['item', 'admin_users.html', '👥', '회원 관리'],
+    ['item', 'admin_categories.html', '📁', '카테고리 관리'],
+    ['item', 'admin_post_list.html', '🔥', '불판 관리'],
+    ['sub', 'admin_post_list.html', '', '· 일반 불판 관리'],
+    ['sub', 'admin_hall.html', '', '· 명예의 전당 관리'],
+    ['item', 'admin_weekly_report.html', '📑', '데이터 상품'],
+    ['sub', 'admin_topics.html', '', '· 주제 분류'],
+    ['sub', 'admin_weekly_report.html', '', '· 주간 보고서'],
+    ['sub', 'admin_custom_report.html', '', '· 맞춤 리포트 (키워드·캠페인)'],
+    ['item', 'admin_ads.html', '💰', '스폰(광고주/대행사)'],
+    ['sub', 'admin_sponsor.html', '', '· 스폰(최애) 불판 설정'],
+    ['sub', 'admin_ads.html', '', '· 광고주/대행사 정산 관리'],
+    ['item', 'admin_events.html', '🎁', '이벤트/프로모션'],
+    ['item', 'admin_reports.html', '🚨', '신고 및 제재 관리'],
+    ['item', 'admin_ai_filter.html', '🤖', 'AI 필터링 설정'],
+    ['item', 'admin_statistics.html', '📈', '통계 및 분석'],
+    ['sub', 'admin_traffic.html', '', '· 접속 경로(유입)'],
+    ['item', 'admin_cs.html', '🎧', '고객센터 (CS)'],
+    ['item', 'admin_settings.html', '⚙️', '시스템 설정'],
+  ];
+  /** 화면 → [눌린 것처럼 보일 작은 메뉴, 큰 메뉴] */
+  var SIDEBAR_ACTIVE = {
+    'admin_dashboard.html': [null, 'admin_dashboard.html'],
+    'admin_users.html': [null, 'admin_users.html'],
+    'admin_categories.html': [null, 'admin_categories.html'],
+    'admin_post_list.html': ['admin_post_list.html', 'admin_post_list.html'],
+    'admin_post_detail.html': ['admin_post_list.html', 'admin_post_list.html'],
+    'admin_board_list.html': ['admin_post_list.html', 'admin_post_list.html'],
+    'admin_hall.html': ['admin_hall.html', 'admin_post_list.html'],
+    'admin_topics.html': ['admin_topics.html', 'admin_weekly_report.html'],
+    'admin_weekly_report.html': ['admin_weekly_report.html', 'admin_weekly_report.html'],
+    'admin_custom_report.html': ['admin_custom_report.html', 'admin_weekly_report.html'],
+    'admin_sponsor.html': ['admin_sponsor.html', 'admin_ads.html'],
+    'admin_ads.html': ['admin_ads.html', 'admin_ads.html'],
+    'admin_events.html': [null, 'admin_events.html'],
+    'admin_reports.html': [null, 'admin_reports.html'],
+    'admin_ai_filter.html': [null, 'admin_ai_filter.html'],
+    'admin_statistics.html': [null, 'admin_statistics.html'],
+    'admin_traffic.html': ['admin_traffic.html', 'admin_statistics.html'],
+    'admin_cs.html': [null, 'admin_cs.html'],
+    'admin_settings.html': [null, 'admin_settings.html'],
+  };
+
+  function setNavHref(el, href) {
+    if (el.hasAttribute('onclick') || !el.hasAttribute('data-nav-href')) {
+      el.setAttribute('onclick', "location.href='" + href + "'");
     }
-    var anchor = null;
-    subs.forEach(function (el) {
-      if (extractHrefFromOnclick(el) === 'admin_post_list.html') anchor = el;
-    });
-    if (!anchor) return;
-    var items = [
-      { href: 'admin_hall.html', key: 'hall', label: '· 명예의 전당 관리' },
-      { href: 'admin_topics.html', key: 'topics', label: '· 주제 분류 (데이터)' },
-      { href: 'admin_weekly_report.html', key: 'data_report', label: '· 데이터 보고서' },
-    ];
-    var last = anchor;
-    items.forEach(function (it) {
-      var existing = subs.filter(function (el) { return extractHrefFromOnclick(el) === it.href; })[0];
-      if (existing) {
-        last = existing;
-        return;
+    if (el.hasAttribute('data-nav-href')) el.setAttribute('data-nav-href', href);
+  }
+
+  /** 사이드바를 정식 구성으로 통일 (같은 메뉴는 재사용, 중복은 제거, 없는 메뉴는 추가) */
+  function normalizeSidebarLayout(sidebar) {
+    var menu = sidebar.querySelector('.nav-menu');
+    if (!menu) return;
+    var all = Array.prototype.slice.call(menu.querySelectorAll('.nav-item, .nav-sub-item'));
+    var pool = {};
+    var leftovers = [];
+    // 주소가 없는 항목(현재 화면 메뉴에 onclick="return false;" 를 둔 경우)은 이름으로 찾아 정식 메뉴와 연결
+    function labelKey(t) { return String(t || '').replace(/[^0-9A-Za-z\uAC00-\uD7A3]/g, ''); }
+    all.forEach(function (el) {
+      var href = extractHrefFromOnclick(el);
+      var kind = el.classList.contains('nav-sub-item') ? 'sub' : 'item';
+      if (!href) {
+        var lk = labelKey(el.textContent);
+        var hit = SIDEBAR_LAYOUT.filter(function (r) { return r[0] === kind && labelKey(r[3]) === lk; })[0];
+        if (hit) href = hit[1];
       }
-      var li = document.createElement('li');
-      li.className = 'nav-sub-item';
-      li.setAttribute('data-admin-menu', it.key);
-      li.setAttribute('onclick', "location.href='" + it.href + "'");
-      li.textContent = it.label;
-      last.insertAdjacentElement('afterend', li);
-      last = li;
+      var key = kind + '|' + href;
+      if (href && HREF_TO_MENU[href] && !pool[key]) pool[key] = el;
+      else if (!href || !HREF_TO_MENU[href]) leftovers.push(el);
     });
+    var act = SIDEBAR_ACTIVE[getCurrentPage()] || [null, null];
+    var frag = document.createDocumentFragment();
+    SIDEBAR_LAYOUT.forEach(function (row) {
+      var kind = row[0], href = row[1], icon = row[2], label = row[3];
+      var el = pool[kind + '|' + href];
+      if (!el) {
+        el = document.createElement('li');
+        el.className = kind === 'sub' ? 'nav-sub-item' : 'nav-item';
+        el.setAttribute('onclick', "location.href='" + href + "'");
+        if (kind === 'item') el.innerHTML = '<div class="nav-item-left"><span class="nav-icon"></span> <span class="nav-label"></span></div>';
+      } else {
+        // 이전에 숨겨 둔 상태·눌림 표시를 초기화하고, 이동 주소를 정식 값으로 되돌림
+        el.style.display = '';
+        el.classList.remove('active');
+        setNavHref(el, href);
+      }
+      el.setAttribute('data-canon-href', href);
+      if (kind === 'sub') {
+        el.textContent = label;
+      } else {
+        var left = el.querySelector('.nav-item-left');
+        if (!left) {
+          left = document.createElement('div');
+          left.className = 'nav-item-left';
+          el.insertBefore(left, el.firstChild);
+        }
+        left.innerHTML = '<span class="nav-icon">' + icon + '</span> ' + label;
+      }
+      var on = kind === 'sub' ? (act[0] && href === act[0]) : (act[1] && href === act[1]);
+      if (on) el.classList.add('active');
+      frag.appendChild(el);
+    });
+    leftovers.forEach(function (el) { frag.appendChild(el); });
+    while (menu.firstChild) menu.removeChild(menu.firstChild);
+    menu.appendChild(frag);
+  }
+
+  /** 큰 메뉴가 숨겨졌는데 아래 작은 메뉴가 하나라도 보이면, 큰 메뉴를 보이게 하고 그 작은 메뉴로 이동시킨다 */
+  function fixParentMenus(sidebar) {
+    var menu = sidebar.querySelector('.nav-menu');
+    if (!menu) return;
+    var children = Array.prototype.slice.call(menu.children);
+    for (var i = 0; i < children.length; i++) {
+      var el = children[i];
+      if (!el.classList.contains('nav-item') || el.style.display !== 'none') continue;
+      var visibleSub = null;
+      for (var j = i + 1; j < children.length && children[j].classList.contains('nav-sub-item'); j++) {
+        if (!visibleSub && children[j].style.display !== 'none') visibleSub = children[j];
+      }
+      if (!visibleSub) continue;
+      el.style.display = '';
+      setNavHref(el, visibleSub.getAttribute('data-canon-href'));
+    }
   }
 
   function applySidebarRBAC(role) {
@@ -334,7 +438,7 @@
     if (isSponsorRole(role)) {
       injectSponsorCampaignNav(sidebar);
     } else {
-      ensureDataSubMenus(sidebar);
+      normalizeSidebarLayout(sidebar);
     }
 
     sidebar.querySelectorAll('.nav-item, .nav-sub-item').forEach(function (el) {
@@ -354,6 +458,8 @@
         el.style.display = 'none';
       }
     });
+
+    if (!isSponsorRole(role)) fixParentMenus(sidebar);
 
     injectSessionFooter(sidebar, role);
   }

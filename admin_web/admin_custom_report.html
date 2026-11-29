@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>P!CKLE - Admin: 맞춤 리포트</title>
+<link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.8/dist/web/static/pretendard.css" />
+
+<style>
+    :root {
+        --bg-color: #09090b;
+        --sidebar-bg: #121214;
+        --card-bg: #18181b;
+        --neon-green: #39ff14;
+        --neon-pink: #ff007f;
+        --neon-blue: #00f0ff;
+        --theme-gold: #ffcc00;
+        --text-main: #ffffff;
+        --text-sub: #a1a1aa;
+        --border-color: #27272a;
+    }
+
+    body { margin: 0; padding: 0; background-color: var(--bg-color); color: var(--text-main); font-family: 'Pentabreed', 'Pretendard', sans-serif; display: flex; height: 100vh; overflow: hidden; }
+
+    /* === 💡 완벽 복원된 사이드바 === */
+    .sidebar { width: 260px; background-color: var(--sidebar-bg); border-right: 1px solid var(--border-color); display: flex; flex-direction: column; padding: 20px 0; z-index: 10; overflow-y: auto; flex-shrink: 0; scrollbar-width: none; }
+    .sidebar::-webkit-scrollbar { display: none; }
+    .logo-area { padding: 0 25px 25px 25px; border-bottom: 1px solid var(--border-color); margin-bottom: 15px; }
+    .logo { font-size: 2.2rem; font-weight: 900; background: linear-gradient(90deg, var(--neon-green), #aaff00); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin: 0; letter-spacing: -1px; }
+    .logo-sub { font-size: 0.75rem; color: var(--text-sub); font-weight: 800; letter-spacing: 2px; }
+
+    .nav-menu { list-style: none; padding: 0; margin: 0; }
+    .nav-item { padding: 12px 25px; display: flex; align-items: center; justify-content: space-between; color: var(--text-sub); font-weight: 700; font-size: 0.95rem; cursor: pointer; transition: 0.2s; border-left: 4px solid transparent; }
+    .nav-item-left { display: flex; align-items: center; gap: 12px; }
+    .nav-item:hover { background-color: rgba(255, 255, 255, 0.03); color: #fff; }
+    .nav-item.active { background-color: rgba(57, 255, 20, 0.05); color: var(--neon-green); border-left-color: var(--neon-green); font-weight: 800; }
+    .nav-icon { font-size: 1.1rem; width: 24px; text-align: center; }
+    .nav-sub-item { padding: 8px 25px 8px 60px; font-size: 0.85rem; color: #71717a; cursor: pointer; transition: 0.2s; }
+    .nav-sub-item:hover { color: #d4d4d8; }
+    .nav-sub-item.active { color: #fff; font-weight: 700; }
+    .badge-danger { background-color: rgba(255, 0, 127, 0.15); color: var(--neon-pink); border: 1px solid rgba(255, 0, 127, 0.3); font-size: 0.7rem; padding: 2px 6px; border-radius: 4px; font-weight: 800; }
+
+    /* === 메인 컨텐츠 === */
+    .main-content { flex: 1; display: flex; flex-direction: column; overflow-y: auto; background-color: var(--bg-color); }
+    .top-header { display: flex; justify-content: space-between; align-items: center; padding: 20px 40px; border-bottom: 1px solid var(--border-color); background-color: rgba(9, 9, 11, 0.9); backdrop-filter: blur(10px); position: sticky; top: 0; z-index: 5; }
+    .page-title { font-size: 1.4rem; font-weight: 800; margin: 0; display: flex; align-items: center; gap: 10px; }
+    .admin-profile { display: flex; align-items: center; gap: 15px; }
+    .admin-avatar { width: 36px; height: 36px; background-color: var(--neon-green); border-radius: 50%; display: flex; justify-content: center; align-items: center; color: #000; font-weight: 900; }
+
+    .content-container { padding: 30px 40px; }
+
+    /* 미니 KPI */
+    .mini-kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 30px; }
+    .mini-kpi-card { background-color: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; }
+    .mini-kpi-info { display: flex; flex-direction: column; gap: 5px; }
+    .mini-kpi-title { font-size: 0.8rem; font-weight: 700; color: var(--text-sub); }
+    .mini-kpi-val { font-size: 1.4rem; font-weight: 900; color: #fff; }
+    .mini-kpi-icon { font-size: 1.8rem; opacity: 0.8; }
+
+    /* 검색 및 필터 바 */
+    .filter-bar { background-color: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 20px; margin-bottom: 20px; display: flex; gap: 15px; align-items: flex-end; flex-wrap: wrap; }
+    .input-group { display: flex; flex-direction: column; gap: 6px; }
+    .input-label { font-size: 0.75rem; font-weight: 700; color: var(--text-sub); }
+    
+    .admin-input, .admin-select { background-color: #09090b; border: 1px solid #3f3f46; color: #fff; font-family: 'Pentabreed', 'Pretendard', sans-serif; font-size: 0.9rem; padding: 10px 15px; border-radius: 8px; outline: none; transition: 0.2s; }
+    .admin-input:focus, .admin-select:focus { border-color: var(--neon-green); }
+    .admin-input { width: 240px; }
+    .admin-select { cursor: pointer; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 30px; }
+    .admin-select.cat-filter { width: 200px; }
+
+    .btn-search { background-color: var(--neon-green); color: #000; border: none; font-family: 'Pentabreed', 'Pretendard', sans-serif; font-weight: 800; font-size: 0.9rem; padding: 11px 24px; border-radius: 8px; cursor: pointer; transition: 0.2s; }
+    .btn-search:active { transform: scale(0.95); }
+    .btn-reset { background-color: transparent; color: var(--text-sub); border: 1px solid #3f3f46; font-family: 'Pentabreed', 'Pretendard', sans-serif; font-weight: 700; font-size: 0.9rem; padding: 11px 15px; border-radius: 8px; cursor: pointer; transition: 0.2s; }
+    .btn-reset:hover { border-color: #fff; color: #fff; }
+
+    /* 불판 데이터 테이블 */
+    .table-container { background-color: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; overflow: hidden; }
+    
+    /* 💡 테이블 헤더 컨트롤 영역 (10/50/100개 보기 추가) */
+    .table-control { display: flex; justify-content: space-between; align-items: center; padding: 15px 20px; border-bottom: 1px solid var(--border-color); background: #121214; }
+    .table-total { font-size: 0.85rem; font-weight: 800; color: var(--text-sub); }
+    
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th { background-color: #121214; padding: 15px; border-bottom: 1px solid var(--border-color); color: var(--text-sub); font-size: 0.8rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; }
+    td { padding: 15px; border-bottom: 1px solid #222; font-size: 0.9rem; font-weight: 600; color: #e4e4e7; vertical-align: middle; }
+    tbody tr:hover { background-color: rgba(255, 255, 255, 0.02); }
+    
+    .post-id { font-family: monospace; color: var(--text-sub); font-size: 0.8rem; }
+    .cat-badge { display: inline-block; padding: 4px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 800; background-color: #27272a; color: #e4e4e7; border: 1px solid #3f3f46; }
+    
+    .post-title-cell { max-width: 250px; }
+    .post-title { font-weight: 800; color: #fff; display: block; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .post-author { font-size: 0.75rem; color: var(--text-sub); font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    .meta-stat { color: var(--theme-gold); font-weight: 800; }
+    .meta-share { color: var(--neon-blue); font-weight: 800; }
+
+    /* A/B 투표율 미니 바 */
+    .vote-summary { width: 160px; }
+    .vote-count { font-size: 0.75rem; color: var(--theme-gold); font-weight: 800; margin-bottom: 4px; display: block; text-align: right; }
+    .mini-bar-wrapper { width: 100%; height: 8px; background-color: #27272a; border-radius: 4px; overflow: hidden; display: flex; }
+    .mini-bar-a { height: 100%; background-color: var(--neon-blue); }
+    .mini-bar-b { height: 100%; background-color: var(--neon-pink); }
+    .vote-pct { display: flex; justify-content: space-between; font-size: 0.7rem; font-weight: 800; margin-top: 3px; }
+    .pct-a { color: var(--neon-blue); }
+    .pct-b { color: var(--neon-pink); }
+
+    /* 상태 뱃지 */
+    .status-badge { padding: 4px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 800; }
+    .status-active { background-color: rgba(57, 255, 20, 0.15); color: var(--neon-green); border: 1px solid rgba(57, 255, 20, 0.3); }
+    .status-ended { background-color: rgba(161, 161, 170, 0.15); color: var(--text-sub); border: 1px solid rgba(161, 161, 170, 0.3); }
+    .status-blinded { background-color: rgba(255, 0, 127, 0.15); color: var(--neon-pink); border: 1px solid rgba(255, 0, 127, 0.3); }
+
+    /* 액션 버튼 */
+    .action-btns { display: flex; gap: 8px; }
+    .btn-sm { padding: 6px 10px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; cursor: pointer; border: none; transition: 0.2s; font-family: 'Pentabreed', 'Pretendard', sans-serif;}
+    .btn-sm:active { transform: scale(0.95); }
+    .btn-detail { background-color: #3f3f46; color: #fff; }
+    .btn-detail:hover { background-color: #52525b; }
+    .btn-blind { background-color: transparent; border: 1px solid var(--neon-pink); color: var(--neon-pink); }
+    .btn-blind:hover { background-color: rgba(255, 0, 127, 0.1); }
+    .btn-unblind { background-color: transparent; border: 1px solid var(--neon-green); color: var(--neon-green); }
+
+    /* 페이지네이션 */
+    .pagination { display: flex; justify-content: center; gap: 5px; margin-top: 25px; padding-bottom: 40px; }
+    .page-btn { width: 32px; height: 32px; display: flex; justify-content: center; align-items: center; border-radius: 6px; background-color: var(--card-bg); border: 1px solid var(--border-color); color: var(--text-sub); font-size: 0.85rem; font-weight: 700; cursor: pointer; transition: 0.2s; }
+    .page-btn:hover { background-color: #27272a; color: #fff; }
+    .page-btn.active { background-color: var(--neon-green); border-color: var(--neon-green); color: #000; }
+    .hall-toast { position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%); background: #27272a; border: 1px solid #3f3f46; color: #fff; padding: 12px 20px; border-radius: 10px; font-weight: 700; z-index: 1100; display: none; }
+    .hall-toast.show { display: block; }
+    .hall-sql-missing { background: rgba(255, 0, 127, 0.08); border: 1px solid rgba(255, 0, 127, 0.3); color: #fecdd3; border-radius: 12px; padding: 14px 18px; margin-bottom: 20px; font-size: 0.85rem; display: none; }
+    .tp-views { display: flex; gap: 8px; margin-bottom: 16px; }
+    .tp-view-btn { background: transparent; border: 1px solid #3f3f46; color: var(--text-sub); border-radius: 8px; padding: 9px 18px; font-weight: 800; font-size: 0.9rem; cursor: pointer; font-family: inherit; }
+    .tp-view-btn.active { background: var(--neon-blue); border-color: var(--neon-blue); color: #000; }
+    /* 데이터 보고서 */
+    .wr-help { background: rgba(57, 255, 20, 0.05); border: 1px solid rgba(57, 255, 20, 0.25); color: #e4e4e7; border-radius: 12px; padding: 14px 18px; margin-bottom: 20px; font-size: 0.85rem; line-height: 1.6; }
+    .wr-help b { color: var(--neon-green); }
+    .wr-chip { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 800; border: 1px solid; white-space: nowrap; text-decoration: none; font-family: inherit; background: transparent; cursor: default; }
+    button.wr-chip { cursor: pointer; }
+    .wr-chip.conf { color: var(--neon-green); border-color: rgba(57,255,20,0.4); background: rgba(57,255,20,0.08); }
+    .wr-chip.sug { color: var(--theme-gold); border-color: rgba(255,204,0,0.5); background: rgba(255,204,0,0.1); }
+    .wr-chip.warn { color: var(--neon-pink); border-color: rgba(255,0,127,0.4); background: rgba(255,0,127,0.08); cursor: pointer; }
+    .wr-active { background: rgba(0,240,255,0.06); }
+    .wr-panel { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 20px 24px; margin: 20px 0; }
+    .wr-panel-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    .wr-info { background: #0f0f12; border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 14px; font-size: 0.82rem; color: #d4d4d8; margin-bottom: 10px; line-height: 1.7; }
+    .wr-warn { background: rgba(255,204,0,0.08); border: 1px solid rgba(255,204,0,0.3); color: #fde68a; border-radius: 8px; padding: 10px 14px; font-size: 0.85rem; margin-bottom: 10px; }
+    .wr-warn a { color: var(--theme-gold); font-weight: 800; }
+    .wr-doc { background: #0f0f12; border: 1px solid var(--border-color); border-radius: 12px; padding: 22px 26px; margin-top: 12px; }
+    .wr-doc h3 { font-size: 1rem; font-weight: 800; margin: 1.5rem 0 .6rem; display: flex; align-items: center; gap: 8px; }
+    .wr-doc-title { font-size: 1.4rem; font-weight: 900; }
+    .wr-no { width: 22px; height: 22px; border-radius: 50%; background: #27272a; font-size: 0.75rem; display: inline-flex; align-items: center; justify-content: center; color: var(--text-sub); }
+    .wr-sub { font-size: 0.78rem; color: var(--text-sub); font-weight: 600; }
+    .wr-row { display: grid; grid-template-columns: 150px 1fr 190px; gap: 12px; align-items: center; padding: 6px 0 0; font-weight: 700; font-size: 0.9rem; }
+    .wr-row-sub { padding: 0 0 6px 0; }
+    .wr-row-seg { grid-template-columns: 70px 1fr 170px; }
+    .wr-bar { height: 8px; border-radius: 4px; background: #27272a; overflow: hidden; }
+    .wr-bar i { display: block; height: 100%; background: var(--neon-blue); }
+    .wr-up { color: var(--neon-green); font-size: 0.78rem; }
+    .wr-dn { color: var(--neon-pink); font-size: 0.78rem; }
+    .wr-card { border: 1px solid var(--border-color); border-radius: 10px; padding: 12px 14px; margin-bottom: 8px; }
+    .wr-card-title { display: flex; justify-content: space-between; gap: 10px; align-items: center; margin-bottom: 4px; }
+    .wr-ab { display: flex; height: 10px; border-radius: 5px; overflow: hidden; margin: 8px 0 6px; }
+    .wr-ab .a { background: var(--neon-blue); }
+    .wr-ab .b { background: var(--neon-pink); }
+    .wr-empty { color: #71717a; font-size: 0.85rem; padding: 10px 0; }
+    .wr-method { background: rgba(255,204,0,0.08); border: 1px solid rgba(255,204,0,0.25); color: #fde68a; border-radius: 8px; padding: 12px 14px; font-size: 0.82rem; line-height: 1.7; }
+    .wr-seal { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border-color); }
+    .wr-form { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-top: 14px; }
+    .wr-x { background: none; border: none; color: #fecdd3; text-decoration: underline; cursor: pointer; font-family: inherit; font-size: 0.72rem; font-weight: 800; padding: 0 0 0 6px; }
+    .cr-chart { display: flex; align-items: flex-end; gap: 2px; height: 120px; border-bottom: 1px solid #3f3f46; }
+    .cr-col { flex: 1; min-width: 1px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
+    .cr-col .v { background: var(--neon-blue); }
+    .cr-axis { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--text-sub); font-weight: 700; margin-top: 6px; }
+    .cr-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 8px 0 4px; }
+    .cr-kpi { border: 1px solid var(--border-color); border-radius: 10px; padding: 10px 14px; }
+    .cr-kpi b { display: block; font-size: 1.25rem; font-weight: 900; }
+    .cr-kpi span { font-size: 0.75rem; color: var(--text-sub); font-weight: 700; }
+    .cr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 12px; align-items: end; }
+    .cr-grid .admin-input, .cr-grid .admin-select { width: 100%; box-sizing: border-box; }
+    .cr-own { display: flex; gap: 10px; align-items: flex-start; font-size: 0.85rem; font-weight: 700; color: #fde68a; background: rgba(255,204,0,0.08); border: 1px solid rgba(255,204,0,0.3); border-radius: 8px; padding: 10px 14px; margin: 10px 0; line-height: 1.5; }
+    .cr-own input { margin-top: 3px; }
+    .cr-internal { background: rgba(255,0,127,0.06); border: 1px dashed rgba(255,0,127,0.4); border-radius: 8px; padding: 10px 14px; font-size: 0.82rem; color: #fecdd3; margin-top: 12px; line-height: 1.7; }
+    .cr-tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 800; border: 1px solid #3f3f46; color: var(--text-sub); margin-left: 6px; }
+    .cr-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    .cr-table th, .cr-table td { padding: 8px 10px; border-bottom: 1px solid #222; font-size: 0.85rem; text-align: left; }
+    .cr-table th { color: var(--text-sub); font-size: 0.75rem; }
+    .cr-num { text-align: right !important; font-variant-numeric: tabular-nums; }
+    @media print {
+      :root { --bg-color: #fff; --card-bg: #fff; --text-main: #000; --text-sub: #444; --border-color: #ccc; --neon-blue: #1d4ed8; --neon-pink: #be123c; --neon-green: #15803d; }
+      body { display: block; height: auto; overflow: visible; background: #fff; color: #000; }
+      .sidebar, .top-header, .wr-noprint, .hall-toast, .hall-sql-missing, .wr-help, .tp-views, .cr-section { display: none !important; }
+      .main-content, .content-container { overflow: visible; padding: 0; }
+      #crViewArea { display: block !important; }
+      .wr-panel { border: none; padding: 0; margin: 0; background: #fff; }
+      .wr-doc { background: #fff; border: none; color: #000; padding: 0; }
+      .wr-card, .wr-method { break-inside: avoid; color: #000; }
+      .wr-method { background: #f5f5f5; border-color: #ccc; }
+      .wr-bar, .wr-no { background: #e5e5e5; }
+      .cr-col .v { background: #1d4ed8; }
+      .cr-table td, .cr-table th { color: #000; }
+      .cr-kpi { border-color: #ccc; }
+    }
+</style>
+  <link rel="stylesheet" href="css/admin-header.css">
+</head>
+<body>
+
+<aside class="sidebar">
+    <div class="logo-area">
+        <h1 class="logo" onclick="location.href='admin_dashboard.html'">P!CKLE</h1>
+        <div class="logo-sub">ADMINISTRATOR 2.6</div>
+    </div>
+    <ul class="nav-menu">
+        <li class="nav-item" onclick="location.href='admin_dashboard.html'"><div class="nav-item-left"><span class="nav-icon">📊</span> 대시보드</div></li>
+        <li class="nav-item" onclick="location.href='admin_users.html'"><div class="nav-item-left"><span class="nav-icon">👥</span> 회원 관리</div></li>
+        <li class="nav-item" onclick="location.href='admin_categories.html'"><div class="nav-item-left"><span class="nav-icon">📁</span> 카테고리 관리</div></li>
+        <li class="nav-item" onclick="location.href='admin_post_list.html'"><div class="nav-item-left"><span class="nav-icon">🔥</span> 불판 관리</div></li>
+        <li class="nav-sub-item" onclick="location.href='admin_post_list.html'">· 일반 불판 관리</li>
+        <li class="nav-sub-item" onclick="location.href='admin_hall.html'">· 명예의 전당 관리</li>
+        <li class="nav-item active" onclick="location.href='admin_weekly_report.html'"><div class="nav-item-left"><span class="nav-icon">📑</span> 데이터 상품</div></li>
+        <li class="nav-sub-item" onclick="location.href='admin_topics.html'">· 주제 분류</li>
+        <li class="nav-sub-item" onclick="location.href='admin_weekly_report.html'">· 주간 보고서</li>
+        <li class="nav-sub-item active" onclick="location.href='admin_custom_report.html'">· 맞춤 리포트 (키워드·캠페인)</li>
+        <li class="nav-item" onclick="location.href='admin_ads.html'"><div class="nav-item-left"><span class="nav-icon">💰</span> 스폰(광고주/대행사)</div></li>
+        <li class="nav-sub-item" onclick="location.href='admin_sponsor.html'">· 스폰(최애) 불판 설정</li>
+        <li class="nav-sub-item" onclick="location.href='admin_ads.html'">· 광고주/대행사 정산 관리</li>
+        <li class="nav-item" onclick="location.href='admin_events.html'"><div class="nav-item-left"><span class="nav-icon">🎁</span> 이벤트/프로모션</div></li>
+        <li class="nav-item" onclick="location.href='admin_reports.html'"><div class="nav-item-left"><span class="nav-icon">🚨</span> 신고 및 제재 관리</div><span class="badge-danger">12</span></li>
+        <li class="nav-item" onclick="location.href='admin_ai_filter.html'"><div class="nav-item-left"><span class="nav-icon">🤖</span> AI 필터링 설정</div></li>
+        <li class="nav-item" onclick="location.href='admin_statistics.html'"><div class="nav-item-left"><span class="nav-icon">📈</span> 통계 및 분석</div></li>
+        <li class="nav-sub-item" onclick="location.href='admin_traffic.html'">· 접속 경로(유입)</li>
+        <li class="nav-item" onclick="location.href='admin_cs.html'"><div class="nav-item-left"><span class="nav-icon">🎧</span> 고객센터 (CS)</div></li>
+        <li class="nav-item" onclick="location.href='admin_settings.html'"><div class="nav-item-left"><span class="nav-icon">⚙️</span> 시스템 설정</div></li>
+    </ul>
+</aside>
+
+<main class="main-content">
+    <header class="top-header">
+        <h2 class="page-title"><span style="font-size:1.5rem;">🎯</span> 맞춤 리포트 (키워드 · 캠페인 최종)</h2>
+        <div class="admin-profile admin-header-user" id="adminHeaderUser">
+            <button type="button" class="admin-header-user-btn" id="btnHeaderUserMenu" aria-haspopup="true" aria-expanded="false">
+                <span id="header-user-info"></span>
+                <span class="admin-header-caret">▾</span>
+            </button>
+            <div class="admin-avatar" id="header-user-avatar">A</div>
+            <div class="admin-header-dropdown" id="headerUserDropdown" hidden>
+                <button type="button" class="admin-header-menu-item" id="btnHeaderChangePassword">🔐 비밀번호 변경</button>
+                <button type="button" class="admin-header-menu-item admin-header-menu-logout" id="btnHeaderLogout">로그아웃</button>
+            </div>
+        </div>
+    </header>
+
+    <div class="content-container">
+
+        <div class="hall-sql-missing" id="crSqlMissing">⚠️ 맞춤 리포트 기능(SQL 161)이 아직 적용되지 않았습니다. Supabase에서 <b>pickle_custom_reports_161.sql</b>을 먼저 실행해 주세요.</div>
+
+        <div class="wr-help wr-noprint">
+            <b>두 가지 리포트를 만듭니다.</b>
+            <b>① 키워드 리포트</b>: 고객이 요청한 키워드(자사 브랜드 등)가 제목·선택지에 들어간 불판을 모아 규모·추이·주제·연령 구성을 집계합니다.
+            <b>② 캠페인 최종 리포트</b>: 끝난 스폰서 불판 1건을 공식 기준으로 집계합니다.
+            둘 다 <b>미리보기 → 봉인 → PDF/CSV → 납품 기록</b> 순서이며, 봉인하면 숫자를 고칠 수 없고 새 버전으로만 바꿀 수 있습니다.<br>
+            <b>경쟁사 정보는 제공하지 않습니다.</b> 키워드 리포트는 고객 <b>자사</b> 키워드만 만들 수 있고, 같은 키워드를 다른 고객이 이미 자사 키워드로 받았다면 봉인되지 않으며, 요청한 고객 외의 곳으로는 납품 기록도 할 수 없습니다.
+        </div>
+
+        <div class="tp-views wr-noprint">
+            <button type="button" class="tp-view-btn active" data-act="cr-tab" data-tab="keyword">키워드 리포트</button>
+            <button type="button" class="tp-view-btn" data-act="cr-tab" data-tab="campaign">캠페인 최종 리포트</button>
+        </div>
+
+        <!-- ===== 키워드 ===== -->
+        <section class="cr-section" id="crKeyword">
+            <div class="wr-panel wr-noprint" style="margin-top:0;">
+                <div class="wr-panel-head"><h3 style="margin:0;">새 키워드 리포트</h3><span class="wr-sub">기간 안에 <b>마감된</b> 일반 불판이 대상입니다.</span></div>
+                <div class="cr-grid">
+                    <div class="input-group"><label class="input-label" for="kwWords">키워드 (쉼표로 구분, 최대 5개)</label>
+                        <input class="admin-input" id="kwWords" type="text" maxlength="200" placeholder="예: 마라엽떡, 엽기떡볶이"></div>
+                    <div class="input-group"><label class="input-label" for="kwFrom">시작일</label><input class="admin-input" id="kwFrom" type="date"></div>
+                    <div class="input-group"><label class="input-label" for="kwTo">끝일</label><input class="admin-input" id="kwTo" type="date"></div>
+                    <div class="input-group"><label class="input-label" for="kwExclude">제외어 (선택, 쉼표로 구분)</label>
+                        <input class="admin-input" id="kwExclude" type="text" maxlength="300" placeholder="경쟁사 이름 등 — 이 단어가 들어간 불판은 통째로 뺍니다"></div>
+                </div>
+                <div class="wr-sub" style="margin-bottom:10px;">제외어는 보고서 어디에도 나타나지 않고 내부 기록에만 남습니다. 키워드·제외어는 2~30자입니다.</div>
+                <button type="button" class="btn-search" id="kwBtnPreview">미리보기</button>
+                <button type="button" class="btn-reset" id="kwBtnQuick" title="어제까지 최근 4주">최근 4주로 채우기</button>
+            </div>
+            <div id="kwPreviewArea"></div>
+            <div class="wr-panel wr-noprint">
+                <div class="wr-panel-head"><h3 style="margin:0;">봉인된 키워드 리포트</h3></div>
+                <div class="table-container"><table>
+                    <thead><tr><th>고객</th><th>키워드</th><th>기간</th><th>버전</th><th>불판</th><th>유효 투표</th><th>납품</th><th></th></tr></thead>
+                    <tbody id="kwSealedBody"><tr><td colspan="8" style="text-align:center;padding:30px;color:#71717a;">불러오는 중...</td></tr></tbody>
+                </table></div>
+            </div>
+        </section>
+
+        <!-- ===== 캠페인 ===== -->
+        <section class="cr-section" id="crCampaign" style="display:none;">
+            <div class="wr-panel wr-noprint" style="margin-top:0;">
+                <div class="wr-panel-head"><h3 style="margin:0;">끝난 스폰서 캠페인</h3><span class="wr-sub" id="campNotFinished"></span></div>
+                <div class="table-container"><table>
+                    <thead><tr><th>광고주</th><th>브랜드</th><th>불판</th><th>마감</th><th>유효 투표</th><th>봉인된 버전</th><th></th></tr></thead>
+                    <tbody id="campBody"><tr><td colspan="7" style="text-align:center;padding:30px;color:#71717a;">불러오는 중...</td></tr></tbody>
+                </table></div>
+            </div>
+            <div id="campPreviewArea"></div>
+            <div class="wr-panel wr-noprint">
+                <div class="wr-panel-head"><h3 style="margin:0;">봉인된 캠페인 최종 리포트</h3></div>
+                <div class="table-container"><table>
+                    <thead><tr><th>광고주</th><th>캠페인</th><th>기간</th><th>버전</th><th>유효 투표</th><th>납품</th><th></th></tr></thead>
+                    <tbody id="campSealedBody"><tr><td colspan="7" style="text-align:center;padding:30px;color:#71717a;">불러오는 중...</td></tr></tbody>
+                </table></div>
+            </div>
+        </section>
+
+        <div id="crViewArea"></div>
+
+    </div>
+
+</main>
+
+<div class="hall-toast" id="crToast"></div>
+
+<script src="js/admin-nav.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../js/supabase-config.js"></script>
+<script src="js/admin-custom-report.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../js/supabase-config.js"></script>
+<script src="js/admin-auth.js"></script>
+</body>
+</html>
