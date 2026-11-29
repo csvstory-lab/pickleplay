@@ -41,6 +41,7 @@
   var inited = false;
   var rows = {};
   var pendingFiles = {};
+  var dirty = {}; // slot_key -> true (입력했지만 아직 저장 안 한 영역)
 
   function esc(str) {
     return String(str == null ? '' : str)
@@ -94,7 +95,8 @@
 
     return (
       '<div class="form-card" data-slot="' + k + '">' +
-      '<div class="form-section-title">' + esc(def.title) + '</div>' +
+      '<div class="form-section-title">' + esc(def.title) +
+      ' <span id="promoDirty_' + k + '" style="display:none;font-size:.8rem;color:#FCD34D;">● 저장 안 됨</span></div>' +
       '<p class="hint" style="font-size:0.85rem;line-height:1.5;margin:0 0 14px;">' + esc(def.desc) + '</p>' +
       '<div class="form-group"><label class="form-label">노출</label>' +
       '<label style="display:flex;align-items:center;gap:8px;font-weight:700;">' +
@@ -194,11 +196,43 @@
       rows[k] = res.data;
       delete pendingFiles[k];
       try { sessionStorage.removeItem('pickle_promo_slots_v1'); } catch (e) { /* noop */ }
+      delete dirty[k];
+      var dEl = el('promoDirty_' + k);
+      if (dEl) dEl.style.display = 'none';
       setMsg(k, '✅ 저장했습니다. 사용자 화면에는 최대 5분 안에 반영됩니다.', true);
+      return true;
     } catch (err) {
       setMsg(k, '❌ ' + friendly(err), false);
+      return false;
     } finally {
       btn.disabled = false;
+    }
+  }
+
+  function markDirty(k) {
+    dirty[k] = true;
+    var d = el('promoDirty_' + k);
+    if (d) d.style.display = '';
+  }
+
+  // 변경된 영역을 한 번에 저장
+  async function saveAll() {
+    var top = el('promoTopMsg');
+    var defs = SLOTS.filter(function (d) { return dirty[d.key]; });
+    if (!defs.length) {
+      if (top) { top.textContent = '저장할 변경 내용이 없습니다.'; top.style.color = '#9a9aa3'; }
+      return;
+    }
+    var ok = 0;
+    var fail = 0;
+    for (var i = 0; i < defs.length; i++) {
+      if (await save(defs[i])) ok++; else fail++;
+    }
+    if (top) {
+      top.textContent = fail
+        ? '⚠️ ' + ok + '개 저장, ' + fail + '개 실패 — 실패한 영역 아래의 빨간 메시지를 확인해 주세요.'
+        : '✅ ' + ok + '개 영역을 저장했습니다. 사용자 화면에는 최대 5분 안에 반영됩니다.';
+      top.style.color = fail ? '#ff4d6d' : '#39ff14';
     }
   }
 
@@ -217,6 +251,7 @@
           return;
         }
         pendingFiles[k] = f;
+        markDirty(k);
         var img = el('promoImg_' + k);
         img.src = URL.createObjectURL(f);
         img.style.display = 'block';
@@ -230,6 +265,7 @@
         delete pendingFiles[k];
         if (file) file.value = '';
         if (rows[k]) rows[k].image_url = null;
+        markDirty(k);
         var img = el('promoImg_' + k);
         img.removeAttribute('src');
         img.style.display = 'none';
@@ -254,8 +290,24 @@
       inited = false;
       return;
     }
-    host.innerHTML = SLOTS.map(slotHtml).join('');
+    host.innerHTML =
+      '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;">' +
+      '<button type="button" class="btn-action-sm btn-primary" id="promoSaveAll">💾 변경된 영역 모두 저장</button>' +
+      '<span id="promoTopMsg" style="font-size:.85rem;"></span></div>' +
+      SLOTS.map(slotHtml).join('');
     SLOTS.forEach(bind);
+    el('promoSaveAll').addEventListener('click', saveAll);
+    ['input', 'change'].forEach(function (evt) {
+      host.addEventListener(evt, function (e) {
+        var card = e.target && e.target.closest ? e.target.closest('.form-card') : null;
+        if (!card || (e.target && e.target.type === 'file')) return;
+        var k = card.getAttribute('data-slot');
+        if (k) markDirty(k);
+      });
+    });
+    window.addEventListener('beforeunload', function (e) {
+      if (Object.keys(dirty).length) { e.preventDefault(); e.returnValue = ''; }
+    });
   }
 
   window.AdminPromo = { ensureInit: ensureInit };

@@ -66,13 +66,15 @@
   function cardHtml(r, i) {
     var id = r.id;
     var last = i === rows.length - 1;
-    var img = r.image_url
-      ? '<img id="onbImg_' + id + '" src="' + esc(r.image_url) + '" alt="" style="max-width:100%;max-height:120px;border-radius:8px;display:block;background:#000;">'
+    var shownImg = r._preview || r.image_url;
+    var img = shownImg
+      ? '<img id="onbImg_' + id + '" src="' + esc(shownImg) + '" alt="" style="max-width:100%;max-height:120px;border-radius:8px;display:block;background:#000;">'
       : '<img id="onbImg_' + id + '" alt="" style="display:none;max-width:100%;max-height:120px;border-radius:8px;background:#000;">';
     return (
       '<div class="form-card" data-id="' + esc(id) + '">' +
       '<div class="form-section-title">' + (i + 1) + '번째 카드' +
-      (r._isNew ? ' <span style="font-size:.75rem;color:var(--neon-pink);">(저장 전)</span>' : '') + '</div>' +
+      (r._isNew ? ' <span style="font-size:.75rem;color:var(--neon-pink);">(새 카드 · 저장 전)</span>' : '') +
+      ' <span id="onbDirty_' + id + '" style="font-size:.8rem;color:#FCD34D;' + (r._dirty && !r._isNew ? '' : 'display:none;') + '">● 저장 안 됨</span></div>' +
       '<div class="form-group"><label style="display:flex;align-items:center;gap:8px;font-weight:700;">' +
       '<input type="checkbox" id="onbActive_' + id + '"' + (r.is_active !== false ? ' checked' : '') + '> 사용자에게 보여주기</label></div>' +
       '<div class="form-row">' +
@@ -95,7 +97,33 @@
     );
   }
 
+  // 화면에 입력만 해 둔(저장 안 한) 내용을 잃지 않도록, 다시 그리기 전에 입력칸 값을 rows 에 옮겨 둡니다.
+  function captureDrafts() {
+    rows.forEach(function (r) {
+      if (r._fresh) return;
+      var t = el('onbTitle_' + r.id);
+      if (!t) return;
+      r.title = t.value;
+      r.body = el('onbBody_' + r.id).value;
+      r.emoji = el('onbEmoji_' + r.id).value;
+      r.is_active = !!el('onbActive_' + r.id).checked;
+    });
+  }
+
+  function anyDirty() {
+    return rows.some(function (r) { return r._dirty || r._isNew; });
+  }
+
+  function markDirty(id) {
+    var r = findRow(id);
+    if (!r) return;
+    r._dirty = true;
+    var d = el('onbDirty_' + id);
+    if (d && !r._isNew) d.style.display = '';
+  }
+
   function render() {
+    captureDrafts();
     var host = el('onboardingHost');
     var list = el('onboardingList');
     if (!host || !list) return;
@@ -162,12 +190,39 @@
       delete pendingFiles[id];
       clearCache();
       var idx = rows.indexOf(r);
+      res.data._fresh = true;
       rows[idx] = res.data;
       render();
+      delete res.data._fresh;
       setMsg(res.data.id, '✅ 저장했습니다. 사용자 화면에는 최대 5분 안에 반영됩니다.', true);
+      return true;
     } catch (err) {
       setMsg(id, '❌ ' + friendly(err), false);
       btn.disabled = false;
+      return false;
+    }
+  }
+
+  // 변경된 카드(새 카드 포함)를 한 번에 저장
+  async function saveAll() {
+    var top = el('onbTopMsg');
+    var ids = rows.filter(function (r) { return r._dirty || r._isNew; }).map(function (r) { return r.id; });
+    if (!ids.length) {
+      if (top) { top.textContent = '저장할 변경 내용이 없습니다.'; top.style.color = '#9a9aa3'; }
+      return;
+    }
+    var okCount = 0;
+    var failCount = 0;
+    for (var i = 0; i < ids.length; i++) {
+      var ok = await save(ids[i]);
+      if (ok) okCount++; else failCount++;
+    }
+    top = el('onbTopMsg');
+    if (top) {
+      top.textContent = failCount
+        ? '⚠️ ' + okCount + '개 저장, ' + failCount + '개 실패 — 실패한 카드 아래의 빨간 메시지를 확인해 주세요.'
+        : '✅ ' + okCount + '개 카드를 저장했습니다. 사용자 화면에는 최대 5분 안에 반영됩니다.';
+      top.style.color = failCount ? '#ff4d6d' : '#39ff14';
     }
   }
 
@@ -230,8 +285,10 @@
         return;
       }
       pendingFiles[id] = f;
+      r._preview = URL.createObjectURL(f);
+      markDirty(id);
       var img = el('onbImg_' + id);
-      img.src = URL.createObjectURL(f);
+      img.src = r._preview;
       img.style.display = 'block';
       setMsg(id, '이미지를 골랐습니다. 저장을 눌러야 반영됩니다.', true);
     });
@@ -239,6 +296,8 @@
       delete pendingFiles[id];
       file.value = '';
       r.image_url = null;
+      r._preview = null;
+      markDirty(id);
       var img = el('onbImg_' + id);
       img.removeAttribute('src');
       img.style.display = 'none';
@@ -262,6 +321,9 @@
       '<p class="hint" style="font-size:.9rem;line-height:1.5;margin:0 0 12px;">' +
       '처음 접속한 사용자에게 메인 화면에서 한 번 보여주는 단계별 안내입니다. (최대 ' + MAX_SLIDES + '장, 위에서부터 차례로 표시) ' +
       '설정 화면의 "이용 가이드"에서 언제든 다시 볼 수 있어요.</p>' +
+      '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;">' +
+      '<button type="button" class="btn-action-sm btn-primary" id="onbSaveAll">💾 변경된 카드 모두 저장</button>' +
+      '<span id="onbTopMsg" style="font-size:.85rem;"></span></div>' +
       '<div id="onboardingList"><p class="hint">불러오는 중...</p></div>' +
       '<button type="button" class="btn-action-sm btn-primary" id="onbAdd" style="margin-top:6px;">＋ 카드 추가</button>';
     try {
@@ -278,6 +340,22 @@
       return;
     }
     el('onbAdd').addEventListener('click', addCard);
+    el('onbSaveAll').addEventListener('click', saveAll);
+    var listEl = el('onboardingList');
+    ['input', 'change'].forEach(function (evt) {
+      listEl.addEventListener(evt, function (e) {
+        var card = e.target && e.target.closest ? e.target.closest('.form-card') : null;
+        if (!card) return;
+        if (e.target.type === 'file') return; // 파일 선택은 별도 처리
+        markDirty(card.getAttribute('data-id'));
+      });
+    });
+    window.addEventListener('beforeunload', function (e) {
+      if (anyDirty()) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
     render();
   }
 
