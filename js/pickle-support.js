@@ -97,33 +97,100 @@
     }
   }
 
+  var FAQ_CATEGORIES = [
+    ['account', '회원/계정'],
+    ['vote', '불판/투표'],
+    ['coupon', '쿠폰/이벤트'],
+    ['point', '포인트/정산'],
+    ['service', '서비스이용'],
+    ['etc', '기타'],
+  ];
+
+  function injectFaqStyle() {
+    if (document.getElementById('pickle-faq-style')) return;
+    var st = document.createElement('style');
+    st.id = 'pickle-faq-style';
+    st.textContent =
+      '.pickle-faq-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 14px;-webkit-overflow-scrolling:touch;scrollbar-width:none;}' +
+      '.pickle-faq-chips::-webkit-scrollbar{display:none;}' +
+      '.pickle-faq-chip{flex:none;border:1px solid #3a3a42;background:#1c1c1e;color:#c4c4cc;border-radius:999px;padding:8px 14px;font-size:.85rem;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;}' +
+      '.pickle-faq-chip.is-on{background:#4ADE80;border-color:#4ADE80;color:#000;}';
+    document.head.appendChild(st);
+  }
+
   // 관리자 [고객센터 > FAQ] 에서 게시한 항목으로 교체 (게시된 FAQ 가 없으면 화면의 기본 문구 유지)
   async function loadFaqs() {
     var area = document.getElementById('faqArea');
     if (!area) return;
     try {
-      var res = await getClient()
+      var sb = getClient();
+      var res = await sb
         .from('faqs')
-        .select('id, question, answer, display_order')
+        .select('id, question, answer, category, display_order')
         .eq('is_published', true)
         .order('display_order', { ascending: true })
         .order('created_at', { ascending: true });
+      if (res.error) {
+        // 카테고리 열이 아직 없는 환경(167번 SQL 적용 전)에서도 FAQ 는 계속 보이게 함
+        res = await sb
+          .from('faqs')
+          .select('id, question, answer, display_order')
+          .eq('is_published', true)
+          .order('display_order', { ascending: true })
+          .order('created_at', { ascending: true });
+      }
       if (res.error || !res.data || !res.data.length) return;
 
-      area.innerHTML = res.data
-        .map(function (f) {
-          return (
-            '<div class="notice-item" onclick="toggleNotice(this)">' +
-            '<div class="notice-header-bar">' +
-            '<div class="notice-item-title">' + escapeHtml(f.question) + '</div>' +
-            '<span class="chevron-icon">▼</span>' +
-            '</div>' +
-            '<div class="notice-body"><div class="notice-body-inner" style="white-space:pre-wrap;">' +
-            escapeHtml(f.answer) +
-            '</div></div></div>'
-          );
-        })
-        .join('');
+      var rows = res.data;
+      var present = FAQ_CATEGORIES.filter(function (c) {
+        return rows.some(function (r) {
+          return (r.category || 'etc') === c[0];
+        });
+      });
+
+      var chipsHtml = '';
+      if (present.length > 1) {
+        injectFaqStyle();
+        chipsHtml =
+          '<div class="pickle-faq-chips" role="tablist">' +
+          '<button type="button" class="pickle-faq-chip is-on" data-faq-cat="all">전체</button>' +
+          present
+            .map(function (c) {
+              return '<button type="button" class="pickle-faq-chip" data-faq-cat="' + c[0] + '">' + c[1] + '</button>';
+            })
+            .join('') +
+          '</div>';
+      }
+
+      area.innerHTML =
+        chipsHtml +
+        rows
+          .map(function (f) {
+            return (
+              '<div class="notice-item" data-faq-cat="' + escapeHtml(f.category || 'etc') + '" onclick="toggleNotice(this)">' +
+              '<div class="notice-header-bar">' +
+              '<div class="notice-item-title">' + escapeHtml(f.question) + '</div>' +
+              '<span class="chevron-icon">▼</span>' +
+              '</div>' +
+              '<div class="notice-body"><div class="notice-body-inner" style="white-space:pre-wrap;">' +
+              escapeHtml(f.answer) +
+              '</div></div></div>'
+            );
+          })
+          .join('');
+
+      var chips = area.querySelectorAll('.pickle-faq-chip');
+      Array.prototype.forEach.call(chips, function (chip) {
+        chip.addEventListener('click', function () {
+          var cat = chip.getAttribute('data-faq-cat');
+          Array.prototype.forEach.call(chips, function (c) {
+            c.classList.toggle('is-on', c === chip);
+          });
+          Array.prototype.forEach.call(area.querySelectorAll('.notice-item'), function (item) {
+            item.style.display = cat === 'all' || item.getAttribute('data-faq-cat') === cat ? '' : 'none';
+          });
+        });
+      });
     } catch (err) {
       console.warn('[PickleSupport] FAQ 로드 실패(기본 문구 유지)', err);
     }

@@ -285,10 +285,22 @@
                 </div>
                 <div style="font-size: 0.85rem; color: var(--text-sub); margin-bottom: 20px; line-height: 1.5;">
                     ※ 1:1 문의를 줄이기 위해 유저들이 가장 많이 묻는 질문을 상단에 배치하세요.<br>
-                    ※ 좌측 ≡ 아이콘을 드래그하여 앱에 노출되는 순서를 변경할 수 있습니다.
+                    ※ 카테고리를 지정하면 앱에서 카테고리별로 골라 볼 수 있습니다. (앱에는 질문이 있는 카테고리만 보입니다)
                 </div>
 
-                <table>
+<div style="display:flex; align-items:center; gap:10px; margin-bottom:14px;">
+                    <label style="font-size:0.85rem; color:var(--text-sub); font-weight:600;">카테고리 보기</label>
+                    <select id="faqCategoryFilter" class="filter-select" style="padding:8px 12px;" onchange="renderFaqTableFiltered()">
+                        <option value="all">전체</option>
+                        <option value="account">회원/계정</option>
+                        <option value="vote">불판/투표</option>
+                        <option value="coupon">쿠폰/이벤트</option>
+                        <option value="point">포인트/정산</option>
+                        <option value="service">서비스이용</option>
+                        <option value="etc">기타</option>
+                    </select>
+                </div>
+                                <table>
                     <thead>
                         <tr>
                             <th style="width: 8%; text-align:center;">순서</th>
@@ -461,12 +473,13 @@
               <div style="display:flex; flex-direction:column; gap:15px;">
                   <div>
                       <label style="font-size:0.85rem; font-weight:600; color:var(--text-sub); display:block; margin-bottom:8px;">카테고리 분류</label>
-                      <select class="filter-select" style="width:100%; padding:12px;">
-                          <option>회원/계정</option>
-                          <option>불판/투표</option>
-                          <option>쿠폰/이벤트</option>
-                          <option>포인트/정산</option>
-                          <option>서비스이용 (카테고리 제안 등)</option>
+                      <select id="faqCategoryInput" class="filter-select" style="width:100%; padding:12px;">
+                          <option value="account">회원/계정</option>
+                          <option value="vote">불판/투표</option>
+                          <option value="coupon">쿠폰/이벤트</option>
+                          <option value="point">포인트/정산</option>
+                          <option value="service">서비스이용 (카테고리 제안 등)</option>
+                          <option value="etc">기타</option>
                       </select>
                   </div>
                   <div>

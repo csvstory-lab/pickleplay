@@ -258,6 +258,31 @@
       .join('');
   }
 
+  var FAQ_CATEGORY_LABEL = {
+    account: '회원/계정',
+    vote: '불판/투표',
+    coupon: '쿠폰/이벤트',
+    point: '포인트/정산',
+    service: '서비스이용',
+    etc: '기타',
+  };
+
+  function faqCategoryLabel(code) {
+    return FAQ_CATEGORY_LABEL[code] || FAQ_CATEGORY_LABEL.etc;
+  }
+
+  window.renderFaqTableFiltered = function () {
+    var sel = document.getElementById('faqCategoryFilter');
+    var cat = sel ? sel.value : 'all';
+    renderFaqTable(
+      cat === 'all'
+        ? faqsCache
+        : faqsCache.filter(function (r) {
+            return (r.category || 'etc') === cat;
+          })
+    );
+  };
+
   function renderFaqTable(rows) {
     var tbody = document.getElementById('faqTableBody');
     if (!tbody) return;
@@ -277,7 +302,9 @@
           '<td style="text-align:center;"><span class="drag-handle">≡</span> ' +
           (index + 1) +
           '</td>' +
-          '<td><span style="color:var(--theme-gold); font-weight:600; font-size:0.85rem;">FAQ</span></td>' +
+          '<td><span style="color:var(--theme-gold); font-weight:600; font-size:0.85rem;">' +
+          escapeHtml(faqCategoryLabel(row.category)) +
+          '</span></td>' +
           '<td style="color:#fff; font-weight:600;">Q. ' +
           escapeHtml(row.question) +
           '</td>' +
@@ -315,7 +342,7 @@
 
       var faqResult = await sb
         .from('faqs')
-        .select('id, question, answer, display_order, is_published, created_at, updated_at')
+        .select('id, question, answer, category, display_order, is_published, created_at, updated_at')
         .order('display_order', { ascending: true })
         .order('created_at', { ascending: true });
 
@@ -326,7 +353,7 @@
 
       renderInquiryKpis(inquiriesCache);
       renderInquiryTable(inquiriesCache);
-      renderFaqTable(faqsCache);
+      window.renderFaqTableFiltered();
 
       await loadKakaoSettings();
     } catch (err) {
@@ -520,12 +547,17 @@
     var questionEl = document.getElementById('faqQuestionInput');
     var answerEl = document.getElementById('faqAnswerInput');
     var publishedEl = document.getElementById('faqPublishedInput');
+    var categoryEl = document.getElementById('faqCategoryInput');
 
     if (mode === 'new') {
       title.textContent = '➕ 새 FAQ 등록';
       if (questionEl) questionEl.value = '';
       if (answerEl) answerEl.value = '';
       if (publishedEl) publishedEl.checked = true;
+      if (categoryEl) {
+        var filterSel = document.getElementById('faqCategoryFilter');
+        categoryEl.value = filterSel && filterSel.value !== 'all' ? filterSel.value : 'account';
+      }
     } else {
       var row = findFaq(faqId);
       if (!row) {
@@ -536,6 +568,7 @@
       if (questionEl) questionEl.value = row.question || '';
       if (answerEl) answerEl.value = row.answer || '';
       if (publishedEl) publishedEl.checked = !!row.is_published;
+      if (categoryEl) categoryEl.value = row.category || 'etc';
     }
 
     document.getElementById('faqModal').style.display = 'flex';
@@ -554,6 +587,8 @@
     var question = questionEl ? questionEl.value.trim() : '';
     var answer = answerEl ? answerEl.value.trim() : '';
     var isPublished = publishedEl ? publishedEl.checked : true;
+    var categoryEl = document.getElementById('faqCategoryInput');
+    var category = categoryEl ? categoryEl.value : 'etc';
 
     if (!question || !answer) {
       alert('질문과 답변을 모두 입력해 주세요.');
@@ -569,6 +604,7 @@
           .update({
             question: question,
             answer: answer,
+            category: category,
             is_published: isPublished,
           })
           .eq('id', faqEditId)
@@ -584,6 +620,7 @@
           .insert({
             question: question,
             answer: answer,
+            category: category,
             is_published: isPublished,
             display_order: maxOrder + 1,
           })
