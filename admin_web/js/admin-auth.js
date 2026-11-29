@@ -31,6 +31,7 @@
     'admin_board_list.html': 'posts',
     'admin_hall.html': 'hall',
     'admin_topics.html': 'topics',
+    'admin_weekly_report.html': 'data_report',
     'admin_events.html': 'events',
     'admin_reports.html': 'reports',
     'admin_ai_filter.html': 'ai_filter',
@@ -51,6 +52,7 @@
     'admin_post_detail.html': 'posts',
     'admin_hall.html': 'hall',
     'admin_topics.html': 'topics',
+    'admin_weekly_report.html': 'data_report',
     'admin_events.html': 'events',
     'admin_reports.html': 'reports',
     'admin_ai_filter.html': 'ai_filter',
@@ -76,12 +78,13 @@
     'admin_statistics.html',
     'admin_hall.html',
     'admin_topics.html',
+    'admin_weekly_report.html',
   ];
 
   /** 역할별 접근 가능 메뉴 */
   var MENU_ACCESS = {
-    super: ['dashboard', 'users', 'categories', 'posts', 'hall', 'topics', 'ads', 'events', 'reports', 'ai_filter', 'statistics', 'cs', 'settings', 'sponsor'],
-    marketer: ['dashboard', 'categories', 'posts', 'topics', 'events', 'statistics', 'sponsor'],
+    super: ['dashboard', 'users', 'categories', 'posts', 'hall', 'topics', 'data_report', 'ads', 'events', 'reports', 'ai_filter', 'statistics', 'cs', 'settings', 'sponsor'],
+    marketer: ['dashboard', 'categories', 'posts', 'topics', 'data_report', 'events', 'statistics', 'sponsor'],
     cs: ['dashboard', 'users', 'categories', 'posts', 'hall', 'topics', 'reports', 'ai_filter', 'cs'],
     account: ['dashboard', 'ads', 'statistics'],
     sponsor: ['sponsor'],
@@ -303,6 +306,7 @@
     var items = [
       { href: 'admin_hall.html', key: 'hall', label: '· 명예의 전당 관리' },
       { href: 'admin_topics.html', key: 'topics', label: '· 주제 분류 (데이터)' },
+      { href: 'admin_weekly_report.html', key: 'data_report', label: '· 데이터 보고서' },
     ];
     var last = anchor;
     items.forEach(function (it) {

@@ -78,12 +78,35 @@
     anchor.insertAdjacentElement('afterend', li);
   }
 
+  /** 모든 관리자 화면 사이드바에 "데이터 보고서" 메뉴를 추가 (주제 분류 메뉴 바로 아래) */
+  function ensureReportMenu(sidebar) {
+    if (sidebar.querySelector('[data-admin-menu="data_report"]')) return;
+    var already = Array.prototype.some.call(sidebar.querySelectorAll('.nav-sub-item'), function (el) {
+      return /admin_weekly_report\.html/.test(el.getAttribute('onclick') || '') || el.getAttribute('data-nav-href') === 'admin_weekly_report.html';
+    });
+    if (already) return;
+    var anchor = sidebar.querySelector('[data-admin-menu="topics"]') || sidebar.querySelector('[data-admin-menu="hall"]');
+    if (!anchor) {
+      sidebar.querySelectorAll('.nav-sub-item').forEach(function (el) {
+        if (/admin_post_list\.html|admin_hall\.html|admin_topics\.html/.test(el.getAttribute('onclick') || el.getAttribute('data-nav-href') || '')) anchor = el;
+      });
+    }
+    if (!anchor) return;
+    var li = document.createElement('li');
+    li.className = 'nav-sub-item';
+    li.setAttribute('data-admin-menu', 'data_report');
+    li.setAttribute('onclick', "location.href='admin_weekly_report.html'");
+    li.textContent = '· 데이터 보고서';
+    anchor.insertAdjacentElement('afterend', li);
+  }
+
   function bindSidebarNavigation() {
     var sidebar = document.querySelector('.sidebar');
     if (!sidebar || sidebar.dataset.navBound === '1') return;
     sidebar.dataset.navBound = '1';
     ensureHallMenu(sidebar);
     ensureTopicsMenu(sidebar);
+    ensureReportMenu(sidebar);
 
     sidebar.querySelectorAll('.nav-item, .nav-sub-item').forEach(function (item) {
       var onclick = item.getAttribute('onclick') || '';
