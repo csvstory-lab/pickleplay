@@ -111,9 +111,9 @@
     if (document.getElementById('pickle-onb-style')) return;
     var css =
       '.pickle-onb{position:fixed;inset:0;z-index:99995;display:flex;align-items:center;justify-content:center;' +
-      'background:rgba(0,0,0,.78);padding:16px;box-sizing:border-box;font-family:\'Pretendard\',-apple-system,sans-serif;word-break:keep-all;}' +
+      'background:rgba(0,0,0,.9);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);padding:16px;box-sizing:border-box;font-family:\'Pretendard\',-apple-system,sans-serif;word-break:keep-all;}' +
       '.pickle-onb__card{position:relative;width:100%;max-width:400px;max-height:100%;display:flex;flex-direction:column;overflow:hidden;' +
-      'background:var(--bg-card,#1c1c1e);color:#fcfcfc;border:1px solid #333;border-radius:24px;box-shadow:0 12px 40px rgba(0,0,0,.6);}' +
+      'background:#25252b;color:#fcfcfc;border:2px solid rgba(74,222,128,.65);border-radius:24px;box-shadow:0 0 0 1px rgba(255,255,255,.06),0 0 36px rgba(74,222,128,.28),0 16px 48px rgba(0,0,0,.7);}' +
       '.pickle-onb__skip{position:absolute;top:12px;right:12px;z-index:2;border:0;background:rgba(0,0,0,.55);color:#e8e8ee;font-size:.82rem;font-weight:700;padding:7px 12px;border-radius:999px;cursor:pointer;}' +
       '.pickle-onb__viewport{overflow:hidden;touch-action:pan-y;}' +
       '.pickle-onb__track{display:flex;transition:transform .3s ease;will-change:transform;}' +
@@ -128,9 +128,9 @@
       '.pickle-onb__dots{display:flex;gap:7px;}' +
       '.pickle-onb__dot{width:7px;height:7px;border-radius:50%;background:#444;transition:.2s;}' +
       '.pickle-onb__dot.is-on{width:20px;border-radius:4px;background:var(--point-green,#4ADE80);}' +
-      '.pickle-onb__btns{display:flex;gap:8px;width:100%;}' +
-      '.pickle-onb__btn{flex:1;border:0;border-radius:14px;padding:13px;font-size:1rem;font-weight:800;cursor:pointer;font-family:inherit;}' +
-      '.pickle-onb__btn--ghost{flex:0 0 30%;background:#2c2c2e;color:#e8e8ee;}' +
+      '.pickle-onb__btns{display:flex;justify-content:center;gap:10px;width:100%;}' +
+      '.pickle-onb__btn{flex:none;min-width:112px;border:0;border-radius:999px;padding:10px 26px;font-size:.92rem;font-weight:800;cursor:pointer;font-family:inherit;}' +
+      '.pickle-onb__btn--ghost{background:#38383f;color:#e8e8ee;}' +
       '.pickle-onb__btn--main{background:var(--point-green,#4ADE80);color:#000;}' +
       '@media (max-height:520px){.pickle-onb__media{max-height:34vh}.pickle-onb__media--emoji{height:90px;padding-top:10px}.pickle-onb__emoji{font-size:3rem}}';
     var style = document.createElement('style');
@@ -179,7 +179,7 @@
     });
     var last = index === slides.length - 1;
     overlay.querySelector('.pickle-onb__btn--main').textContent = last ? '시작하기' : '다음';
-    overlay.querySelector('.pickle-onb__btn--ghost').style.visibility = index === 0 ? 'hidden' : 'visible';
+    overlay.querySelector('.pickle-onb__btn--ghost').style.display = index === 0 ? 'none' : '';
   }
 
   function onKey(e) {
