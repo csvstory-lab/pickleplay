@@ -85,19 +85,50 @@
     return m || '알 수 없는 오류';
   }
 
+
+  function injectMediaStyle() {
+    if (document.getElementById('admin-media-style')) return;
+    var st = document.createElement('style');
+    st.id = 'admin-media-style';
+    st.textContent =
+      '.admin-media-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start;}' +
+      '@media(max-width:820px){.admin-media-grid{grid-template-columns:1fr;}}' +
+      '.admin-media-box{position:relative;width:100%;aspect-ratio:4/3;background:#000;border:1px dashed #3f3f46;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center;}' +
+      '.admin-media-box img{width:100%;height:100%;object-fit:contain;display:block;}' +
+      '.admin-media-ph{color:#71717a;font-size:.8rem;text-align:center;padding:10px;line-height:1.5;}' +
+      '.admin-media-side input[type=file]{width:100%;margin-top:8px;font-size:.8rem;}' +
+      '.admin-media-side .btn-action-sm{margin-top:8px;}';
+    document.head.appendChild(st);
+  }
+
+  function setPreview(prefix, id, url) {
+    var img = document.getElementById(prefix + 'Img_' + id);
+    var ph = document.getElementById(prefix + 'Ph_' + id);
+    if (!img) return;
+    if (url) {
+      img.src = url;
+      img.style.display = 'block';
+      if (ph) ph.style.display = 'none';
+    } else {
+      img.removeAttribute('src');
+      img.style.display = 'none';
+      if (ph) ph.style.display = 'block';
+    }
+  }
+
   function slotHtml(def) {
     var r = rows[def.key] || {};
     var showImage = def.hasImage !== false;
     var k = def.key;
-    var preview = r.image_url
-      ? '<img id="promoImg_' + k + '" src="' + esc(r.image_url) + '" alt="" style="max-width:100%;max-height:140px;border-radius:8px;display:block;background:#000;">'
-      : '<img id="promoImg_' + k + '" alt="" style="display:none;max-width:100%;max-height:140px;border-radius:8px;background:#000;">';
-
+    var preview =
+      '<img id="promoImg_' + k + '" alt="" ' + (r.image_url ? 'src="' + esc(r.image_url) + '"' : 'style="display:none;"') + '>' +
+      '<span class="admin-media-ph" id="promoPh_' + k + '"' + (r.image_url ? ' style="display:none;"' : '') + '>이미지 없음</span>';
     return (
       '<div class="form-card" data-slot="' + k + '">' +
       '<div class="form-section-title">' + esc(def.title) +
       ' <span id="promoDirty_' + k + '" style="display:none;font-size:.8rem;color:#FCD34D;">● 저장 안 됨</span></div>' +
       '<p class="hint" style="font-size:0.85rem;line-height:1.5;margin:0 0 14px;">' + esc(def.desc) + '</p>' +
+      (showImage ? '<div class="admin-media-grid"><div>' : '<div>') +
       '<div class="form-group"><label class="form-label">노출</label>' +
       '<label style="display:flex;align-items:center;gap:8px;font-weight:700;">' +
       '<input type="checkbox" id="promoActive_' + k + '"' + (r.is_active !== false ? ' checked' : '') + '> 이 영역을 사용자에게 보여주기</label></div>' +
@@ -105,12 +136,7 @@
       '<input class="form-input" id="promoHeadline_' + k + '" maxlength="80" value="' + esc(r.headline) + '"></div>' +
       '<div class="form-group"><label class="form-label">내용 (최대 300자)</label>' +
       '<textarea class="form-input form-textarea" id="promoBody_' + k + '" maxlength="300" style="min-height:80px;">' + esc(r.body) + '</textarea></div>' +
-      (showImage
-        ? '<div class="form-group"><label class="form-label">이미지 (선택 · JPG/PNG/WEBP/GIF · 2MB 이하)</label>' +
-          preview +
-          '<input type="file" id="promoFile_' + k + '" accept="image/jpeg,image/png,image/webp,image/gif" style="margin-top:8px;">' +
-          '<button type="button" class="btn-action-sm" id="promoImgClear_' + k + '" style="align-self:flex-start;margin-top:6px;">이미지 삭제</button></div>'
-        : '') +
+
       (def.hasLink
         ? '<div class="form-row"><div class="form-group"><label class="form-label">클릭 시 이동 주소 (선택)</label>' +
           '<input class="form-input" id="promoLink_' + k + '" placeholder="https://... 또는 /user_app/event.html" value="' + esc(r.link_url) + '"></div>' +
@@ -121,6 +147,14 @@
         ? '<div class="form-group"><label class="form-label">설치 버튼 문구 (최대 20자)</label>' +
           '<input class="form-input" id="promoLabel_' + k + '" maxlength="20" placeholder="설치하기" value="' + esc(r.link_label) + '"></div>'
         : '') +
+      '</div>' +
+      (showImage
+        ? '<div class="admin-media-side"><label class="form-label">이미지 (선택 · JPG/PNG/WEBP/GIF · 2MB 이하)</label>' +
+          '<div class="admin-media-box">' + preview + '</div>' +
+          '<input type="file" id="promoFile_' + k + '" accept="image/jpeg,image/png,image/webp,image/gif">' +
+          '<button type="button" class="btn-action-sm" id="promoImgClear_' + k + '">이미지 삭제</button></div>'
+        : '') +
+      (showImage ? '</div>' : '') +
       '<button type="button" class="btn-submit-main" id="promoSave_' + k + '">💾 저장</button>' +
       '<p id="promoMsg_' + k + '" style="margin:8px 0 0;font-size:0.85rem;min-height:1.2em;"></p>' +
       '</div>'
@@ -252,9 +286,7 @@
         }
         pendingFiles[k] = f;
         markDirty(k);
-        var img = el('promoImg_' + k);
-        img.src = URL.createObjectURL(f);
-        img.style.display = 'block';
+        setPreview('promo', k, URL.createObjectURL(f));
         setMsg(k, '이미지를 골랐습니다. 저장을 눌러야 반영됩니다.', true);
       });
     }
@@ -266,9 +298,7 @@
         if (file) file.value = '';
         if (rows[k]) rows[k].image_url = null;
         markDirty(k);
-        var img = el('promoImg_' + k);
-        img.removeAttribute('src');
-        img.style.display = 'none';
+        setPreview('promo', k, null);
         setMsg(k, '이미지를 비웠습니다. 저장을 눌러야 반영됩니다.', true);
       });
     }
@@ -280,6 +310,7 @@
     var host = el('promoSlotsHost');
     if (!host) return;
     inited = true;
+    injectMediaStyle();
     host.innerHTML = '<p class="hint">불러오는 중...</p>';
     try {
       var res = await getClient().from('pickle_promo_slots').select('*');
