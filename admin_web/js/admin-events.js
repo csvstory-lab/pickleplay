@@ -437,6 +437,11 @@
     );
   }
 
+  function todayKst() {
+    // 'YYYY-MM-DD' (한국 날짜)
+    return new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+  }
+
   function renderEventList(rows) {
     var tbody = document.getElementById('eventListTableBody');
     if (!tbody) return;
@@ -450,9 +455,13 @@
     tbody.innerHTML = rows
       .map(function (row) {
         var isEnded = row.status === 'ended';
+        // 기간이 지났는데 DB 상태가 아직 'ongoing' 인 이벤트 (자동 정리 전) — 화면에서는 기간 종료로 표시
+        var isExpired = !isEnded && row.end_date && String(row.end_date).slice(0, 10) < todayKst();
         var statusHtml = isEnded
           ? '<span class="status-tag status-end">종료됨</span>'
-          : '<span class="status-tag status-ing">진행 중</span>';
+          : isExpired
+            ? '<span class="status-tag status-end">기간 종료</span>'
+            : '<span class="status-tag status-ing">진행 중</span>';
         var actionHtml = isEnded
           ? '<span style="font-size:0.8rem;color:var(--text-sub);">수정 불가</span>'
           : '<button class="btn-action-sm" onclick="AdminEvents.loadEventEdit(\'' +
@@ -461,10 +470,10 @@
 
         return (
           '<tr' +
-          (isEnded ? ' style="opacity:0.7;"' : '') +
+          (isEnded || isExpired ? ' style="opacity:0.7;"' : '') +
           '>' +
           '<td><strong style="color:' +
-          (isEnded ? 'var(--text-sub)' : '#fff') +
+          (isEnded || isExpired ? 'var(--text-sub)' : '#fff') +
           ';cursor:pointer;" onclick="AdminEvents.loadEventEdit(\'' +
           row.id +
           '\')">' +
