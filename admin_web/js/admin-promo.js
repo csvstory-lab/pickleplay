@@ -239,6 +239,7 @@
   }
 
   async function ensureInit() {
+    if (window.AdminOnboarding && window.AdminOnboarding.ensureInit) window.AdminOnboarding.ensureInit();
     if (inited) return;
     var host = el('promoSlotsHost');
     if (!host) return;

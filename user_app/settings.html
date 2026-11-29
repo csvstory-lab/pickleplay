@@ -430,6 +430,9 @@
 
     <div class="settings-group">
         <div class="settings-group-title">서비스 이용</div>
+        <div class="settings-item" onclick="if(window.PickleOnboarding){PickleOnboarding.open(true).then(function(ok){if(!ok)alert('이용 가이드를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');});}">
+            📖 이용 가이드 <span class="arrow-icon">›</span>
+        </div>
         <div class="settings-item" onclick="openSubPanel('noticePanel')">
             공지사항 <span class="arrow-icon">›</span>
         </div>
@@ -772,7 +775,8 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>window.__PICKLE_CONFIG_SCRIPT_OK = null;</script>
 <script src="../js/supabase-config.js" onload="window.__PICKLE_CONFIG_SCRIPT_OK=true" onerror="window.__PICKLE_CONFIG_SCRIPT_OK=false"></script>
-<script src="../js/pickle-promo.js?v=20261129_promo1"></script>
+<script src="../js/pickle-onboarding.js?v=20261129_onb1"></script>
+<script src="../js/pickle-promo.js?v=20261129_promo2"></script>
 <script src="../js/supabase-bootstrap.js"></script>
 <script src="../js/supabase-client.js"></script>
 <script src="../js/pickle-support.js"></script>

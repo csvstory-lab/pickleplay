@@ -334,11 +334,24 @@
     });
   }
 
+  function onboardingGateOpen() {
+    try {
+      return (
+        localStorage.getItem('pickle_onboarding_done') === '1' ||
+        sessionStorage.getItem('pickle_onboarding_none') === '1'
+      );
+    } catch (e) {
+      return false;
+    }
+  }
+
   function maybeShowInstall() {
     if (!slotsLoaded || installShown) return;
     var slot = slotsLoaded.install_banner;
     if (!slot || !slot.is_active) return;
     if (!isHomePage() || isStandalone() || installDismissed() || isInAppBrowser()) return;
+    // 첫 방문 이용 가이드(pickle-onboarding.js)가 있으면, 가이드를 본 뒤 다음 방문부터 설치 안내를 보여줍니다.
+    if (window.__PICKLE_ONBOARDING_LOADED__ && !onboardingGateOpen()) return;
 
     if (isIOS()) {
       showInstallBanner(slot, 'ios');
@@ -357,6 +370,11 @@
       maybeShowInstall();
     });
   }
+
+  // 보여줄 가이드 카드가 없다고 확인되면(관리자가 모두 끈 경우) 설치 안내를 바로 진행
+  window.addEventListener('pickle-onboarding-none', function () {
+    maybeShowInstall();
+  });
 
   window.addEventListener('appinstalled', function () {
     deferredInstallPrompt = null;
