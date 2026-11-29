@@ -225,7 +225,198 @@
     return total + '명';
   }
 
-  function buildNotifyPreview(eventRow, winnerCount) {
+  function friendlyError(code, fallback) {
+    var map = {
+      not_admin: '관리자 권한이 필요합니다. 관리자 계정으로 다시 로그인해 주세요.',
+      event_not_ended: '아직 종료되지 않은 이벤트입니다. 종료일 다음 날부터 추첨할 수 있습니다.',
+      event_not_found: '이벤트를 찾을 수 없습니다.',
+      already_finalized: '이미 확정된 이벤트입니다.',
+      no_candidates: '추첨 결과(후보)가 없습니다. 먼저 추첨을 실행해 주세요.',
+    };
+    return map[code] || fallback || String(code || '처리 실패');
+  }
+
+  function friendlyFinalizeError(data) {
+    if (data && data.error === 'not_enough_pins') {
+      return (
+        '쿠폰 핀이 부족합니다. (필요 ' +
+        data.needed +
+        '개 / 남은 핀 ' +
+        data.available +
+        '개)\n[쿠폰 핀 등록]으로 핀을 추가한 뒤 다시 확정해 주세요. 아무 것도 변경되지 않았습니다.'
+      );
+    }
+    if (data && data.error === 'candidates_changed') {
+      return (
+        '추첨 이후 자격을 잃은 후보가 있어 확정을 중단했습니다.\n' +
+        (Array.isArray(data.invalid) ? data.invalid.join(', ') : '') +
+        '\n[추첨하기]로 다시 추첨한 뒤 확정해 주세요. 아무 것도 변경되지 않았습니다.'
+      );
+    }
+    return friendlyError(data && data.error, '확정 실패');
+  }
+
+  async function loadFinalizeOverview(eventId, row, candCount) {
+    var box = document.getElementById('notifyOverviewBox');
+    var btn = document.getElementById('btnConfirmFinalize');
+    if (!box) return;
+    box.innerHTML = '확인 사항을 불러오는 중...';
+    if (btn) btn.disabled = true;
+    try {
+      var res = await getSupabaseClient().rpc('pickle_admin_event_draw_overview', { p_event_id: eventId });
+      if (res.error) throw res.error;
+      var d = res.data || {};
+      if (!d.ok) throw new Error(friendlyError(d.error, '현황 조회 실패'));
+
+      var problems = [];
+      var lines = [];
+      lines.push('· 응모자 <strong style="color:#fff;">' + d.entry_count + '명</strong>' +
+        (d.verification_required ? ' (본인인증 완료 ' + d.verified_entry_count + '명)' : ''));
+      lines.push('· 당첨 후보 <strong style="color:#fff;">' + d.candidate_count + '명</strong>' +
+        (d.verification_required
+          ? ' — 본인인증 스위치 ON (인증 완료자만 추첨됨)'
+          : ' — ⚠ 본인인증 스위치 OFF (미인증자도 추첨 대상)'));
+
+      if (Number(d.candidates_now_ineligible) > 0) {
+        problems.push('추첨 이후 자격을 잃은 후보가 ' + d.candidates_now_ineligible + '명 있습니다. 재추첨이 필요합니다.');
+      }
+
+      if (Number(d.pins_total) > 0) {
+        lines.push('· 쿠폰 핀 남은 수량 <strong style="color:#fff;">' + d.pins_available + '개</strong> (필요 ' + d.candidate_count + '개, 이미 지급 ' + d.pins_assigned + '개)');
+        if (Number(d.pins_available) < Number(d.candidate_count)) {
+          problems.push('핀이 ' + (d.candidate_count - d.pins_available) + '개 부족합니다. [쿠폰 핀 등록]으로 추가해 주세요.');
+        }
+        lines.push('· 확정하면 당첨자 보관함에 쿠폰이 지급되고 알림이 발송됩니다.');
+      } else {
+        lines.push('· 등록된 쿠폰 핀 없음 → 기존 방식(구글 폼 안내 알림)으로 확정됩니다.');
+      }
+
+      var html = lines.join('<br>');
+      if (problems.length) {
+        html += '<div style="margin-top:10px;color:var(--neon-pink);font-weight:700;">⚠ ' + problems.join('<br>⚠ ') + '</div>';
+      }
+      box.innerHTML = html;
+
+      var preview = document.getElementById('notifyPreviewText');
+      if (preview) preview.value = buildNotifyPreview(row, candCount, Number(d.pins_total) > 0);
+      if (btn) btn.disabled = problems.length > 0;
+    } catch (err) {
+      console.error('[Admin Events] overview', err);
+      box.innerHTML = '<span style="color:var(--neon-pink);">확인 사항을 불러오지 못했습니다: ' + escapeHtml(err.message || String(err)) + '</span>';
+      if (btn) btn.disabled = true;
+    }
+  }
+
+  function closePinModal() {
+    var el = document.getElementById('pinModal');
+    if (el) el.style.display = 'none';
+  }
+
+  function openPinModal(eventId) {
+    var row = findEvent(eventId);
+    if (!row) {
+      alert('이벤트를 찾을 수 없습니다.');
+      return;
+    }
+    var el = document.getElementById('pinModal');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'modal-overlay';
+      el.id = 'pinModal';
+      el.innerHTML =
+        '<div class="modal-container">' +
+        '<div class="modal-header"><h3 class="modal-title">🎟 쿠폰 핀 등록</h3>' +
+        '<button class="btn-close" type="button" id="pinModalClose">✕</button></div>' +
+        '<div class="modal-body">' +
+        '<div id="pinModalEvent" style="background:rgba(0,240,255,0.1);border:1px solid var(--neon-blue);padding:12px 15px;border-radius:8px;margin-bottom:16px;color:#fff;font-weight:700;"></div>' +
+        '<div class="form-group"><label class="form-label">쿠폰 이름 (당첨자 보관함에 표시됩니다)</label>' +
+        '<input type="text" class="form-input" id="pinTitleInput" placeholder="예: 스타벅스 아메리카노 기프티콘"></div>' +
+        '<div class="form-group"><label class="form-label">유효기간 (선택)</label>' +
+        '<input type="date" class="form-input" id="pinExpiresInput"></div>' +
+        '<div class="form-group"><label class="form-label">핀번호 — 한 줄에 하나씩 붙여넣기</label>' +
+        '<textarea class="form-input form-textarea" id="pinListInput" style="height:200px;" placeholder="업체에서 받은 핀번호를 한 줄에 하나씩 붙여넣으세요."></textarea>' +
+        '<span style="font-size:0.75rem;color:var(--text-sub);line-height:1.4;">같은 이벤트에는 같은 종류의 쿠폰만 등록하세요. 중복 핀은 자동으로 제외됩니다. 핀번호는 화면에 다시 표시되지 않으니 원본 파일은 안전하게 보관하세요.</span></div>' +
+        '<div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;">' +
+        '<button class="btn-action-sm" type="button" id="pinModalCancel" style="padding:12px 20px;">취소</button>' +
+        '<button class="btn-action-sm btn-primary" type="button" id="pinModalSave" style="padding:12px 24px;">등록하기</button>' +
+        '</div></div></div>';
+      document.body.appendChild(el);
+      document.getElementById('pinModalClose').addEventListener('click', closePinModal);
+      document.getElementById('pinModalCancel').addEventListener('click', closePinModal);
+      document.getElementById('pinModalSave').addEventListener('click', submitPins);
+    }
+    el.setAttribute('data-event-id', eventId);
+    document.getElementById('pinModalEvent').textContent = row.title;
+    document.getElementById('pinListInput').value = '';
+    el.style.display = 'flex';
+  }
+
+  async function submitPins() {
+    var el = document.getElementById('pinModal');
+    var eventId = el ? el.getAttribute('data-event-id') : null;
+    if (!eventId) return;
+    var title = (document.getElementById('pinTitleInput').value || '').trim();
+    var pins = (document.getElementById('pinListInput').value || '')
+      .split(/\r?\n/)
+      .map(function (v) {
+        return v.trim();
+      })
+      .filter(Boolean);
+    var expires = document.getElementById('pinExpiresInput').value || null;
+    if (!title) {
+      alert('쿠폰 이름을 입력해 주세요.');
+      return;
+    }
+    if (!pins.length) {
+      alert('핀번호를 한 줄에 하나씩 입력해 주세요.');
+      return;
+    }
+    if (!confirm(pins.length + '개의 핀을 등록할까요?')) return;
+
+    var btn = document.getElementById('pinModalSave');
+    btn.disabled = true;
+    try {
+      var res = await getSupabaseClient().rpc('pickle_admin_add_event_coupon_pins', {
+        p_event_id: eventId,
+        p_title: title,
+        // 유효기간은 해당 날짜 끝(한국시간)까지
+        p_expires_at: expires ? expires + 'T23:59:59+09:00' : null,
+        p_pins: pins,
+      });
+      if (res.error) throw res.error;
+      var data = res.data || {};
+      if (!data.ok) {
+        var msg = { title_required: '쿠폰 이름을 입력해 주세요.', no_pins: '등록할 핀이 없습니다.' }[data.error];
+        throw new Error(msg || friendlyError(data.error, '핀 등록 실패'));
+      }
+      alert('✅ 핀 등록 완료\n입력 ' + data.received + '개 / 새로 등록 ' + data.added + '개 / 중복 제외 ' + data.duplicated + '개');
+      document.getElementById('pinListInput').value = '';
+      closePinModal();
+    } catch (err) {
+      console.error('[Admin Events] submitPins', err);
+      alert('핀 등록 실패: ' + (err.message || String(err)));
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function buildNotifyPreview(eventRow, winnerCount, hasPins) {
+    if (hasPins) {
+      var t = eventRow && eventRow.title ? eventRow.title : '이벤트';
+      return (
+        '🎉 축하합니다! [' +
+        t +
+        '] 이벤트에 당첨되셨습니다.\n' +
+        '쿠폰이 마이페이지 보관함에 도착했어요. 유효기간 내에 사용해 주세요.\n\n' +
+        '(대상 당첨자: ' +
+        winnerCount +
+        '명 / 확정 시 보관함 쿠폰 지급과 앱 알림이 한꺼번에 처리됩니다.)'
+      );
+    }
+    return buildFormNotifyPreview(eventRow, winnerCount);
+  }
+
+  function buildFormNotifyPreview(eventRow, winnerCount) {
     var formUrl =
       eventRow && eventRow.google_form_url ? String(eventRow.google_form_url).trim() : 'https://forms.gle/...';
     var title = eventRow && eventRow.title ? eventRow.title : '이벤트';
@@ -322,13 +513,21 @@
   }
 
   function buildWinnerActionHtml(row) {
+    var pinBtn =
+      '<button class="btn-action-sm" style="margin-left:6px;" onclick="AdminEvents.openPinModal(\'' +
+      row.id +
+      '\')">🎟 쿠폰 핀 등록</button>';
     if (row.draw_status === 'finalized') {
       var count = Array.isArray(row.winners) ? row.winners.length : sumPrizeCount(row.prizes);
+      var issued =
+        row.draw_meta && row.draw_meta.coupons_issued != null ? Number(row.draw_meta.coupons_issued) : 0;
       return (
         '<span style="font-size:0.8rem;color:var(--text-sub);margin-right:10px;">확정 완료 (' +
         count +
         '명)</span>' +
-        '<span style="font-size:0.75rem;color:var(--neon-green);">푸시 발송됨</span>'
+        '<span style="font-size:0.75rem;color:var(--neon-green);">' +
+        (issued > 0 ? '쿠폰 ' + issued + '건 지급 · 알림 발송됨' : '알림 발송됨') +
+        '</span>'
       );
     }
     if (row.draw_status === 'candidates_ready') {
@@ -339,13 +538,15 @@
         '명)</span>' +
         '<button class="btn-action-sm btn-primary" onclick="AdminEvents.openFinalizeModal(\'' +
         row.id +
-        '\')">📣 당첨자들에게 즉시 발송</button>'
+        '\')">🔎 확인 후 확정·지급</button>' +
+        pinBtn
       );
     }
     return (
       '<button class="btn-action-sm" onclick="AdminEvents.runDraw(\'' +
       row.id +
-      '\', this)">🎲 AI 자동 추첨하기</button>'
+      '\', this)">🎲 추첨하기</button>' +
+      pinBtn
     );
   }
 
@@ -374,7 +575,10 @@
               (drawMeta.excluded_ghost || 0) +
               ' / 벌점제외 ' +
               (drawMeta.excluded_penalty || 0) +
-              ')</div>'
+              (drawMeta.verification_required ? ' / 미인증제외 ' + (drawMeta.excluded_unverified || 0) : '') +
+              ')' +
+              (drawMeta.auto_drawn ? ' · 자동 추첨됨' : '') +
+              '</div>'
             : '';
 
         return (
@@ -511,7 +715,7 @@
     runDraw: async function (eventId, btn) {
       if (
         !confirm(
-          '유령·벌점 계정을 제외하고 AI 자동 추첨을 실행할까요?\n(임시 저장되며, 최종 확정 전까지 푸시가 발송되지 않습니다.)'
+          '유령·벌점·정지 계정(본인인증 필수 이벤트는 미인증자 포함)을 제외하고 무작위 추첨을 실행할까요?\n(후보로만 저장되며, 최종 확정 전까지 쿠폰 지급·알림이 나가지 않습니다.)'
         )
       ) {
         return;
@@ -529,7 +733,7 @@
         });
         if (res.error) throw res.error;
         var data = res.data || {};
-        if (!data.ok) throw new Error(data.error || '추첨 실패');
+        if (!data.ok) throw new Error(friendlyError(data.error, '추첨 실패'));
 
         alert(
           '✅ 추첨 완료!\n\n자격 충족: ' +
@@ -538,9 +742,11 @@
             (data.excluded_ghost || 0) +
             '명\n벌점·정지 제외: ' +
             (data.excluded_penalty || 0) +
+            '명\n본인인증 미완료 제외: ' +
+            (data.excluded_unverified || 0) +
             '명\n당첨 추출: ' +
             (data.total_drawn || 0) +
-            '명\n\n확인 후 [당첨자들에게 즉시 발송]으로 최종 확정해 주세요.'
+            '명\n\n다음 화면에서 핀 잔량 등을 확인한 뒤 최종 확정해 주세요.'
         );
         await loadEvents();
         await loadWinnerTab();
@@ -568,13 +774,18 @@
       var preview = document.getElementById('notifyPreviewText');
       if (preview) preview.value = buildNotifyPreview(row, candCount);
       document.getElementById('notifyModal').style.display = 'flex';
+      loadFinalizeOverview(eventId, row, candCount);
+    },
+
+    openPinModal: function (eventId) {
+      openPinModal(eventId);
     },
 
     confirmFinalize: async function () {
       if (!currentNotifyEventId) return;
       if (
         !confirm(
-          '당첨자를 최종 확정하고 앱 푸시 알림을 일괄 발송합니다.\n(이 작업은 되돌릴 수 없습니다.)'
+          '당첨자를 최종 확정하고 쿠폰 지급·앱 알림을 일괄 처리합니다.\n(이 작업은 되돌릴 수 없습니다.)'
         )
       ) {
         return;
@@ -586,12 +797,14 @@
         });
         if (res.error) throw res.error;
         var data = res.data || {};
-        if (!data.ok) throw new Error(data.error || '확정 실패');
+        if (!data.ok) throw new Error(friendlyFinalizeError(data));
 
         alert(
           '✅ 최종 확정 완료!\n당첨자 ' +
             (data.winner_count || 0) +
-            '명 / 푸시 ' +
+            '명 / 쿠폰 ' +
+            (data.coupons_issued || 0) +
+            '건 지급 / 알림 ' +
             (data.notified_count || 0) +
             '건 발송'
         );

@@ -426,12 +426,10 @@
     if (joinType === 'first_come') {
       var max = Number(row.max_participants);
       if (Number.isFinite(max) && max > 0) {
-        var countRes = await sb
-          .from('event_entries')
-          .select('id', { count: 'exact', head: true })
-          .eq('event_id', row.id);
+        // 응모자 목록은 관리자만 볼 수 있으므로 인원수만 돌려주는 RPC 사용 (84_event_coupon_semiauto.sql)
+        var countRes = await sb.rpc('pickle_event_entry_count', { p_event_id: row.id });
         if (countRes.error) throw countRes.error;
-        if ((countRes.count || 0) >= max) {
+        if ((Number(countRes.data) || 0) >= max) {
           alert('선착순이 마감되었습니다.');
           return false;
         }
@@ -508,6 +506,10 @@
       markParticipateButtonDone();
     } catch (err) {
       console.error('[P!CKLE Events] participate failed', err);
+      if (err && String(err.message || '').indexOf('event_not_open') !== -1) {
+        alert('응모 기간이 아닌 이벤트입니다. (종료되었거나 아직 시작 전이에요)');
+        return;
+      }
       alert('응모 처리에 실패했습니다. 잠시 후 다시 시도해 주세요.');
     }
   }

@@ -2262,6 +2262,15 @@ function renderCommentsList(comments, sortType) {
     anchor.parentNode.insertBefore(banner, anchor.nextSibling);
   }
 
+  function formatCouponExpiryText(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return (
+      d.toLocaleDateString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit' }) + ' 까지'
+    );
+  }
+
   function showSponsorCouponPopup(coupon) {
     var old = document.getElementById('sponsorCouponPopup');
     if (old) old.remove();
@@ -2279,7 +2288,10 @@ function renderCommentsList(comments, sortType) {
         '<div style="font-size:1.05rem;font-weight:900;color:#fff;margin-bottom:8px;">쿠폰 당첨을 축하합니다!</div>' +
         '<div style="font-size:0.9rem;color:#d4d4d8;margin-bottom:16px;">' + escapeHtml(coupon.title || '스폰서 쿠폰') + '</div>' +
         '<div style="background:#09090b;border:1px dashed #ffcc00;border-radius:10px;padding:12px;font-family:monospace;' +
-          'font-weight:800;color:#ffcc00;letter-spacing:1px;margin-bottom:18px;">' + escapeHtml(coupon.pin_number || '') + '</div>' +
+          'font-weight:800;color:#ffcc00;letter-spacing:1px;margin-bottom:10px;">' + escapeHtml(coupon.pin_number || '') + '</div>' +
+        (formatCouponExpiryText(coupon.expires_at)
+          ? '<div style="font-size:0.82rem;color:#ffcc00;font-weight:700;margin-bottom:14px;">유효기간 ' + escapeHtml(formatCouponExpiryText(coupon.expires_at)) + '</div>'
+          : '<div style="margin-bottom:8px;"></div>') +
         '<div style="font-size:0.75rem;color:#71717a;margin-bottom:16px;">마이페이지 &gt; 보관함에서도 다시 확인할 수 있어요.</div>' +
         '<button type="button" id="sponsorCouponPopupClose" style="width:100%;padding:13px;border:none;border-radius:12px;' +
           'background:#ffcc00;color:#000;font-weight:900;">확인</button>' +
