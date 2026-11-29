@@ -204,6 +204,7 @@
         <div class="main-category-tabs view-switch-btns" style="border-bottom:none;padding-bottom:0;">
             <button type="button" class="btn-switch-tab active" id="mainTabEventsBtn" onclick="switchMainSection('events')">📋 이벤트 관리</button>
             <button type="button" class="btn-switch-tab" id="mainTabPopupsBtn" onclick="switchMainSection('popups')">🎉 팝업 관리</button>
+            <button type="button" class="btn-switch-tab" id="mainTabPromoBtn" onclick="switchMainSection('promo')">📣 홍보 영역</button>
         </div>
 
         <div id="sectionEvents" class="main-section active">
@@ -385,6 +386,14 @@
 
         </div>
 
+        <div id="sectionPromo" class="main-section">
+            <p class="hint" style="font-size:0.9rem;line-height:1.5;margin:0;">
+                PC 화면 좌우 여백, 폰 가로 모드 안내 화면, 앱 설치 안내 배너에 보이는 홍보 내용을 바꿉니다.
+                저장하면 사용자 화면에 <strong style="color:var(--neon-blue);">최대 5분 안에</strong> 반영됩니다.
+            </p>
+            <div id="promoSlotsHost"></div>
+        </div>
+
         <div id="sectionPopups" class="main-section">
             <p class="hint" style="font-size:0.9rem;line-height:1.5;margin:0;">
                 메인 화면(<code>index.html</code>) 하단 바텀 시트 팝업을 관리합니다.
@@ -558,19 +567,25 @@
 
     // 메인 섹션 전환 (이벤트 / 팝업)
     function switchMainSection(section) {
-        var isEvents = section !== 'popups';
-        document.getElementById('mainTabEventsBtn').classList.toggle('active', isEvents);
-        document.getElementById('mainTabPopupsBtn').classList.toggle('active', !isEvents);
-        document.getElementById('sectionEvents').classList.toggle('active', isEvents);
-        document.getElementById('sectionPopups').classList.toggle('active', !isEvents);
-        if (!isEvents && window.AdminPopups && window.AdminPopups.ensureInit) {
+        var sec = (section === 'popups' || section === 'promo') ? section : 'events';
+        document.getElementById('mainTabEventsBtn').classList.toggle('active', sec === 'events');
+        document.getElementById('mainTabPopupsBtn').classList.toggle('active', sec === 'popups');
+        var promoBtn = document.getElementById('mainTabPromoBtn');
+        if (promoBtn) promoBtn.classList.toggle('active', sec === 'promo');
+        document.getElementById('sectionEvents').classList.toggle('active', sec === 'events');
+        document.getElementById('sectionPopups').classList.toggle('active', sec === 'popups');
+        var promoSec = document.getElementById('sectionPromo');
+        if (promoSec) promoSec.classList.toggle('active', sec === 'promo');
+        if (sec === 'popups' && window.AdminPopups && window.AdminPopups.ensureInit) {
             window.AdminPopups.ensureInit();
         }
-        if (!isEvents) {
-            try { history.replaceState(null, '', '#popups'); } catch (e) { /* noop */ }
-        } else {
-            try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* noop */ }
+        if (sec === 'promo' && window.AdminPromo && window.AdminPromo.ensureInit) {
+            window.AdminPromo.ensureInit();
         }
+        try {
+            if (sec === 'events') history.replaceState(null, '', location.pathname + location.search);
+            else history.replaceState(null, '', '#' + sec);
+        } catch (e) { /* noop */ }
     }
 
     // 이벤트 서브 뷰 전환
@@ -794,12 +809,16 @@
 
     syncJoinTypeConditionalFields();
 
+    if (window.location.hash === '#promo') {
+      switchMainSection('promo');
+    }
     if (window.location.hash === '#popups') {
       switchMainSection('popups');
     }
   </script>
   <script src="js/admin-events.js?v=20261129_event_coupon2"></script>
   <script src="js/admin-popups.js?v=20260617_popup7"></script>
+  <script src="js/admin-promo.js?v=20261129_promo1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="../js/supabase-config.js"></script>
 <script src="js/admin-auth.js"></script>
