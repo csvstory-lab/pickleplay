@@ -33,7 +33,7 @@
     sns_facebook: '',
     app_store_url: '',
     play_store_url: '',
-    company_name: '(주)픽클컴퍼니',
+    company_name: '',
     ceo_name: '',
     business_number: '',
     mail_order_number: '',
@@ -313,7 +313,7 @@
     var companyName = cfg.company_name || DEFAULT_GENERAL.company_name;
 
     if (titleEl) {
-      titleEl.textContent = companyName + ' 사업자 정보';
+      titleEl.textContent = companyName ? companyName + ' 사업자 정보' : '사업자 정보';
     }
 
     if (bodyEl) {
@@ -479,6 +479,7 @@
     fetchGeneralConfig: fetchGeneralConfig,
     applyAll: applyAll,
     applyHeadMeta: applyHeadMeta,
+    applyCompanyFooter: applyCompanyFooter,
     updateOpenGraph: updateOpenGraph,
     getGeneralConfig: getGeneralConfig,
     getAutoLoginDefault: getAutoLoginDefault,

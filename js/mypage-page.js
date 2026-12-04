@@ -403,7 +403,7 @@
     } else {
       icon.textContent = '🔒';
       title.textContent = '아직 인증 전이에요';
-      sub.textContent = '1분이면 끝나요. 휴대폰 본인인증만 하면 바로 인증회원이 돼요.';
+      sub.textContent = '1분이면 끝나요. 간편인증(PASS·카카오·네이버·토스 등)으로 바로 인증회원이 돼요.';
       btn.style.display = '';
     }
   }
